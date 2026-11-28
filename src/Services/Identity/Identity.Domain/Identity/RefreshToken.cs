@@ -30,13 +30,13 @@ public sealed class RefreshToken : AggregateRoot
     public static RefreshToken Issue(Guid userId, string tokenHash, Guid familyId, DateTime utcNow, DateTime expiresAt, string? createdByIp)
     {
         if (userId == Guid.Empty)
-            throw new DomainException("refresh.user", "Refresh token user is required.");
+            throw new DomainException(IdentityErrors.RefreshUser, "Refresh token user is required.");
 
         if (string.IsNullOrWhiteSpace(tokenHash))
-            throw new DomainException("refresh.hash", "Refresh token hash is required.");
+            throw new DomainException(IdentityErrors.RefreshHash, "Refresh token hash is required.");
 
         if (expiresAt <= utcNow)
-            throw new DomainException("refresh.expiry", "Refresh token expiry must be in the future.");
+            throw new DomainException(IdentityErrors.RefreshExpiry, "Refresh token expiry must be in the future.");
 
         return new RefreshToken
         {
@@ -66,7 +66,7 @@ public sealed class RefreshToken : AggregateRoot
     public static string Hash(string rawToken)
     {
         if (string.IsNullOrWhiteSpace(rawToken))
-            throw new DomainException("refresh.raw", "Refresh token is required.");
+            throw new DomainException(IdentityErrors.RefreshRaw, "Refresh token is required.");
 
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
     }

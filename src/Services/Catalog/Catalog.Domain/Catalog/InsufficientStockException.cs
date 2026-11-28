@@ -7,7 +7,7 @@ namespace Catalog.Domain.Catalog;
 public sealed class InsufficientStockException : DomainException
 {
     public InsufficientStockException()
-        : base("inventory.insufficient", "Insufficient stock to reserve the requested quantity.")
+        : base(CatalogErrors.InventoryInsufficient, "Insufficient stock to reserve the requested quantity.")
     {
     }
 }

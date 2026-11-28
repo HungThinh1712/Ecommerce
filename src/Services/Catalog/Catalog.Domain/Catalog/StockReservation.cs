@@ -18,13 +18,13 @@ public sealed class StockReservation : AggregateRoot
     public static StockReservation Create(Guid reservationId, Guid variantId, int quantity, DateTime utcNow)
     {
         if (reservationId == Guid.Empty)
-            throw new DomainException("reservation.id", "Reservation id is required.");
+            throw new DomainException(CatalogErrors.ReservationId, "Reservation id is required.");
 
         if (variantId == Guid.Empty)
-            throw new DomainException("reservation.variant", "Variant is required.");
+            throw new DomainException(CatalogErrors.ReservationVariant, "Variant is required.");
 
         if (quantity <= 0)
-            throw new DomainException("reservation.quantity", "Reservation quantity must be greater than zero.");
+            throw new DomainException(CatalogErrors.ReservationQuantity, "Reservation quantity must be greater than zero.");
 
         return new StockReservation
         {
@@ -42,7 +42,7 @@ public sealed class StockReservation : AggregateRoot
             return;
 
         if (Status != ReservationStatus.Active)
-            throw new DomainException("reservation.state", "Only an active reservation can be released.");
+            throw new DomainException(CatalogErrors.ReservationState, "Only an active reservation can be released.");
 
         Status = ReservationStatus.Released;
         UpdatedAt = utcNow;
@@ -54,7 +54,7 @@ public sealed class StockReservation : AggregateRoot
             return;
 
         if (Status != ReservationStatus.Active)
-            throw new DomainException("reservation.state", "Only an active reservation can be committed.");
+            throw new DomainException(CatalogErrors.ReservationState, "Only an active reservation can be committed.");
 
         Status = ReservationStatus.Committed;
         UpdatedAt = utcNow;

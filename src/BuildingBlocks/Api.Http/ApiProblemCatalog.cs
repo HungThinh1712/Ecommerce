@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using FluentValidation;
-using Serilog.Context;
 
 namespace Ecommerce.Http;
 
@@ -11,16 +9,16 @@ public static class ApiProblemCatalog
             .GroupBy(error => ToCamelCase(error.PropertyName))
             .ToDictionary(group => group.Key, group => group.Select(error => error.ErrorMessage).Distinct().ToArray());
 
-    public static ApiProblem From(Exception exception, IApiProblemTranslator translator)
+    public static ApiProblem From(Exception exception, IApiProblemTranslator translator, ApiService service)
     {
         if (exception is ValidationException validation)
-            return new ApiProblem(StatusCodes.Status400BadRequest, "One or more validation errors occurred.", "validation", FieldErrors(validation));
+            return new ApiProblem(StatusCodes.Status400BadRequest, "One or more validation errors occurred.", service.Code(ApiService.Validation), FieldErrors(validation));
 
         if (exception is ApiException api)
             return new ApiProblem(api.StatusCode, api.Message, api.Code, api.Errors);
 
         return translator.Translate(exception)
-            ?? new ApiProblem(StatusCodes.Status500InternalServerError, "An unexpected error occurred.", "server_error", null);
+            ?? new ApiProblem(StatusCodes.Status500InternalServerError, "An unexpected error occurred.", service.Code(ApiService.Unexpected), null);
     }
 
     private static string ToCamelCase(string name)

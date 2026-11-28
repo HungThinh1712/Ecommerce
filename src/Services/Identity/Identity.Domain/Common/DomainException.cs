@@ -2,9 +2,9 @@ namespace Identity.Domain.Common;
 
 public class DomainException : Exception
 {
-    public string Code { get; }
+    public int Code { get; }
 
-    public DomainException(string code, string message) : base(message)
+    public DomainException(int code, string message) : base(message)
     {
         Code = code;
     }

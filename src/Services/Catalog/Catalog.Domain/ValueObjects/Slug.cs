@@ -12,11 +12,11 @@ public readonly record struct Slug
     public Slug(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new DomainException("slug.required", "Slug is required.");
+            throw new DomainException(CatalogErrors.SlugRequired, "Slug is required.");
 
         var normalized = value.Trim().ToLowerInvariant();
         if (normalized.Length is < 2 or > MaxLength || !Regex.IsMatch(normalized, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
-            throw new DomainException("slug.format", "Slug must be lowercase words separated by hyphens.");
+            throw new DomainException(CatalogErrors.SlugFormat, "Slug must be lowercase words separated by hyphens.");
 
         Value = normalized;
     }
@@ -24,7 +24,7 @@ public readonly record struct Slug
     public static Slug FromName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("slug.name", "A name is required to generate a slug.");
+            throw new DomainException(CatalogErrors.SlugName, "A name is required to generate a slug.");
 
         var slug = name.Trim().ToLowerInvariant();
         slug = Regex.Replace(slug, @"[^a-z0-9]+", "-").Trim('-');

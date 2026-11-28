@@ -2,6 +2,7 @@ using Catalog.Application.Abstractions;
 using Catalog.Application.Behaviors;
 using Catalog.Application.Common;
 using Catalog.Domain.Catalog;
+using Catalog.Domain.Common;
 using Catalog.Domain.Enums;
 using FluentValidation;
 using MediatR;
@@ -28,7 +29,7 @@ public sealed class CreateAttributeCommandHandler : IRequestHandler<CreateAttrib
         _ = await _categories.GetByIdAsync(command.CategoryId, cancellationToken) ?? throw AppException.NotFound("Category was not found.");
         var code = ProductAttributeDefinition.NormalizeCode(command.Code);
         if (await _attributes.CodeExistsAsync(command.CategoryId, code, null, cancellationToken))
-            throw AppException.Conflict("attribute.code", "Attribute code already exists in this category.");
+            throw AppException.Conflict(CatalogErrors.AttributeCodeTaken, "Attribute code already exists in this category.");
 
         var definition = ProductAttributeDefinition.Create(command.CategoryId, command.Name, code, command.DataType, command.IsRequired, command.SortOrder, _clock.UtcNow);
         await _attributes.AddAsync(definition, cancellationToken);

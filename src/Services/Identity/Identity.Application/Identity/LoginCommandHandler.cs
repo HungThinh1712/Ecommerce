@@ -63,13 +63,13 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, TokenPai
         {
             user.EnsureCanAuthenticate(now);
         }
-        catch (DomainException ex) when (ex.Code == "user.locked")
+        catch (DomainException ex) when (ex.Code == IdentityErrors.UserLocked)
         {
-            throw new AppException(423, ex.Code, "This account is temporarily locked.");
+            throw new AppException(423, IdentityErrors.Locked, "This account is temporarily locked.");
         }
-        catch (DomainException ex) when (ex.Code == "user.disabled")
+        catch (DomainException ex) when (ex.Code == IdentityErrors.UserDisabled)
         {
-            throw new AppException(403, ex.Code, "This account is disabled.");
+            throw new AppException(403, IdentityErrors.UserDisabled, "This account is disabled.");
         }
 
         if (check == PasswordCheckResult.SuccessRehashNeeded)

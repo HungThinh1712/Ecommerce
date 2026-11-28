@@ -1,9 +1,6 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Ordering.Application.Orders;
 
-namespace Ordering.Api.Controllers;
+namespace Ordering.Api.Security;
 
 public static class CurrentCustomer
 {

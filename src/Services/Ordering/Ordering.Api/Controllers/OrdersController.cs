@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Ordering.Api.Contracts;
+using Ordering.Api.Security;
 using Ordering.Application.Orders;
 
 namespace Ordering.Api.Controllers;

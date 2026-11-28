@@ -8,7 +8,7 @@ namespace Catalog.Domain.Catalog;
 public sealed class InvalidStatusTransitionException : DomainException
 {
     public InvalidStatusTransitionException(ProductStatus from, ProductStatus to)
-        : base("product.status_transition", $"Cannot change product status from {from} to {to}.")
+        : base(CatalogErrors.ProductStatusTransition, $"Cannot change product status from {from} to {to}.")
     {
     }
 }

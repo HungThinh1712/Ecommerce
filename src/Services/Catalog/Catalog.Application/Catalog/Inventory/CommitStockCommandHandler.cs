@@ -2,6 +2,7 @@ using Catalog.Application.Abstractions;
 using Catalog.Application.Behaviors;
 using Catalog.Application.Common;
 using Catalog.Domain.Catalog;
+using Catalog.Domain.Common;
 using Catalog.Domain.Enums;
 using EventBus.Messages.Events;
 using FluentValidation;
@@ -32,11 +33,11 @@ public sealed class CommitStockCommandHandler : IRequestHandler<CommitStockComma
             return new ReservationResult(reservation.Id, offer.VariantId, offer.Sku, offer.UnitPrice, offer.Currency, reservation.Quantity, reservation.Status.ToString());
 
         if (reservation.Status != ReservationStatus.Active)
-            throw AppException.Conflict("reservation.state", "Only an active reservation can be committed.");
+            throw AppException.Conflict(CatalogErrors.ReservationState, "Only an active reservation can be committed.");
 
         var now = _clock.UtcNow;
         if (!await _inventory.TryCommitAsync(reservation.VariantId, reservation.Quantity, now, cancellationToken))
-            throw AppException.Conflict("inventory.commit", "Reserved stock could not be committed.");
+            throw AppException.Conflict(CatalogErrors.InventoryCommit, "Reserved stock could not be committed.");
 
         reservation.Commit(now);
         var snapshot = await _inventory.GetSnapshotAsync(reservation.VariantId, cancellationToken) ?? throw AppException.NotFound("Variant was not found.");

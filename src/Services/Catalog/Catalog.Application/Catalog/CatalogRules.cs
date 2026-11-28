@@ -29,7 +29,7 @@ internal static class CatalogRules
             return slug;
 
         if (!string.IsNullOrWhiteSpace(requestedSlug))
-            throw AppException.Conflict("slug.taken", "Slug is already in use.");
+            throw AppException.Conflict(CatalogErrors.SlugTaken, "Slug is already in use.");
 
         for (var suffix = 2; suffix <= 50; suffix++)
         {
@@ -38,7 +38,7 @@ internal static class CatalogRules
                 return candidate;
         }
 
-        throw AppException.Conflict("slug.taken", "Could not allocate a unique slug.");
+        throw AppException.Conflict(CatalogErrors.SlugTaken, "Could not allocate a unique slug.");
     }
 
     public static async Task<Category> RequireCategoryAsync(ICategoryRepository categories, Guid categoryId, CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ internal static class CatalogRules
         {
             var sku = new Sku(raw);
             if (await products.SkuExistsAsync(sku.Value, cancellationToken))
-                throw AppException.Conflict("sku.taken", $"SKU '{sku.Value}' is already in use.");
+                throw AppException.Conflict(CatalogErrors.SkuTaken, $"SKU '{sku.Value}' is already in use.");
         }
     }
 
@@ -69,7 +69,7 @@ internal static class CatalogRules
         foreach (var input in inputs ?? [])
         {
             if (!byId.TryGetValue(input.DefinitionId, out var definition))
-                throw AppException.Validation("attribute.unknown", "An attribute does not belong to the product category.");
+                throw AppException.Validation(CatalogErrors.AttributeUnknown, "An attribute does not belong to the product category.");
 
             values.Add((definition.Id, definition.DataType, input.Value, input.Metadata));
         }

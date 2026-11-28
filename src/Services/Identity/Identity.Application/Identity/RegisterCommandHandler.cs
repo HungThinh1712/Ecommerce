@@ -35,7 +35,7 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, To
     {
         var email = new EmailAddress(command.Email);
         if (await _users.GetByEmailAsync(email.Value, cancellationToken) is not null)
-            throw AppException.Conflict("email.taken", "An account with this email already exists.");
+            throw AppException.Conflict(IdentityErrors.EmailTaken, "An account with this email already exists.");
 
         var now = _clock.UtcNow;
         var user = User.Register(email, _passwords.Hash(command.Password), command.DisplayName, UserRole.Customer, now);

@@ -70,7 +70,7 @@ public sealed class Product : AggregateRoot
     {
         EnsureMutable();
         if (_variants.Any(variant => variant.Sku == sku))
-            throw new DomainException("sku.duplicate", "SKU must be unique within the product.");
+            throw new DomainException(CatalogErrors.SkuDuplicate, "SKU must be unique within the product.");
 
         var variant = ProductVariant.Create(Id, sku, name, price, quantity, utcNow);
         _variants.Add(variant);
@@ -124,10 +124,10 @@ public sealed class Product : AggregateRoot
         EnsureMutable();
         var variant = GetVariant(variantId);
         if (variant.Inventory.ReservedQuantity > 0)
-            throw new DomainException("variant.reserved", "Cannot delete a variant that has reserved stock.");
+            throw new DomainException(CatalogErrors.VariantReserved, "Cannot delete a variant that has reserved stock.");
 
         if (Status == ProductStatus.Active && _variants.Count(item => item.IsActive && item.Id != variantId) == 0)
-            throw new DomainException("variant.last_active", "An active product must keep at least one active variant.");
+            throw new DomainException(CatalogErrors.VariantLastActive, "An active product must keep at least one active variant.");
 
         _variants.Remove(variant);
         Touch(utcNow);
@@ -138,7 +138,7 @@ public sealed class Product : AggregateRoot
     {
         EnsureMutable();
         if (sortOrder < 0)
-            throw new DomainException("image.sort", "Image sort order cannot be negative.");
+            throw new DomainException(CatalogErrors.ImageSort, "Image sort order cannot be negative.");
 
         if (isPrimary || _images.Count == 0)
         {
@@ -159,7 +159,7 @@ public sealed class Product : AggregateRoot
     {
         EnsureMutable();
         var image = _images.FirstOrDefault(item => item.Id == imageId)
-            ?? throw new DomainException("image.not_found", "Image was not found on this product.");
+            ?? throw new DomainException(CatalogErrors.ImageNotFound, "Image was not found on this product.");
 
         _images.Remove(image);
         if (image.IsPrimary && _images.Count > 0)
@@ -177,15 +177,15 @@ public sealed class Product : AggregateRoot
     {
         EnsureMutable();
         if (values.Count > 50)
-            throw new DomainException("attribute.count", "A product cannot have more than 50 attribute values.");
+            throw new DomainException(CatalogErrors.AttributeCount, "A product cannot have more than 50 attribute values.");
 
         var duplicates = values.GroupBy(value => value.DefinitionId).FirstOrDefault(group => group.Count() > 1);
         if (duplicates is not null)
-            throw new DomainException("attribute.duplicate", "Each attribute can be set only once.");
+            throw new DomainException(CatalogErrors.AttributeDuplicate, "Each attribute can be set only once.");
 
         var supplied = values.Select(value => value.DefinitionId).ToHashSet();
         if (requiredDefinitionIds.Any(id => !supplied.Contains(id)))
-            throw new DomainException("attribute.required_missing", "Required category attributes must be supplied.");
+            throw new DomainException(CatalogErrors.AttributeRequiredMissing, "Required category attributes must be supplied.");
 
         _attributeValues.Clear();
         foreach (var value in values)
@@ -220,7 +220,7 @@ public sealed class Product : AggregateRoot
             throw new InvalidStatusTransitionException(Status, status);
 
         if (status == ProductStatus.Active && !_variants.Any(variant => variant.IsActive))
-            throw new DomainException("product.activation", "A product needs an active variant before it can be published.");
+            throw new DomainException(CatalogErrors.ProductActivation, "A product needs an active variant before it can be published.");
 
         Status = status;
         Touch(utcNow);
@@ -233,7 +233,7 @@ public sealed class Product : AggregateRoot
             return;
 
         if (_variants.Any(variant => variant.Inventory.ReservedQuantity > 0))
-            throw new DomainException("product.reserved", "Cannot delete a product that has reserved stock.");
+            throw new DomainException(CatalogErrors.ProductReserved, "Cannot delete a product that has reserved stock.");
 
         IsDeleted = true;
         DeletedAt = utcNow;
@@ -256,10 +256,10 @@ public sealed class Product : AggregateRoot
     private void EnsureMutable()
     {
         if (IsDeleted)
-            throw new DomainException("product.deleted", "Deleted products cannot be changed.");
+            throw new DomainException(CatalogErrors.ProductDeleted, "Deleted products cannot be changed.");
 
         if (Status == ProductStatus.Archived)
-            throw new DomainException("product.archived", "Archived products cannot be changed.");
+            throw new DomainException(CatalogErrors.ProductArchived, "Archived products cannot be changed.");
     }
 
     private void Touch(DateTime utcNow)
@@ -293,7 +293,7 @@ public sealed class Product : AggregateRoot
 
     private ProductVariant GetVariant(Guid variantId) =>
         _variants.FirstOrDefault(variant => variant.Id == variantId)
-        ?? throw new DomainException("variant.not_found", "Variant was not found on this product.");
+        ?? throw new DomainException(CatalogErrors.VariantNotFound, "Variant was not found on this product.");
 
     private void SetMetadata(string? json)
     {
@@ -304,7 +304,7 @@ public sealed class Product : AggregateRoot
         }
 
         if (json.Length > MaxMetadataLength)
-            throw new DomainException("product.metadata_length", "Product metadata cannot exceed 8000 characters.");
+            throw new DomainException(CatalogErrors.ProductMetadataLength, "Product metadata cannot exceed 8000 characters.");
 
         try
         {
@@ -312,7 +312,7 @@ public sealed class Product : AggregateRoot
         }
         catch (System.Text.Json.JsonException)
         {
-            throw new DomainException("product.metadata_json", "Product metadata must be valid JSON.");
+            throw new DomainException(CatalogErrors.ProductMetadataJson, "Product metadata must be valid JSON.");
         }
 
         MetadataJson = json;
@@ -321,11 +321,11 @@ public sealed class Product : AggregateRoot
     private static string RequireName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("product.name", "Product name is required.");
+            throw new DomainException(CatalogErrors.ProductName, "Product name is required.");
 
         var trimmed = name.Trim();
         if (trimmed.Length > MaxNameLength)
-            throw new DomainException("product.name_length", "Product name cannot exceed 200 characters.");
+            throw new DomainException(CatalogErrors.ProductNameLength, "Product name cannot exceed 200 characters.");
 
         return trimmed;
     }
@@ -337,7 +337,7 @@ public sealed class Product : AggregateRoot
 
         var trimmed = description.Trim();
         if (trimmed.Length > MaxDescriptionLength)
-            throw new DomainException("product.description_length", "Product description cannot exceed 4000 characters.");
+            throw new DomainException(CatalogErrors.ProductDescriptionLength, "Product description cannot exceed 4000 characters.");
 
         return trimmed;
     }
@@ -345,7 +345,7 @@ public sealed class Product : AggregateRoot
     private static Guid RequireCategory(Guid categoryId)
     {
         if (categoryId == Guid.Empty)
-            throw new DomainException("product.category", "Category is required.");
+            throw new DomainException(CatalogErrors.ProductCategory, "Category is required.");
 
         return categoryId;
     }

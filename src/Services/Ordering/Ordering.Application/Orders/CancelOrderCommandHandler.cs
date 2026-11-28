@@ -23,7 +23,7 @@ public sealed class CancelOrderCommandHandler : IRequestHandler<CancelOrderComma
         if (order.Status == OrderStatus.Cancelled)
             return OrderMapper.ToDto(order);
         if (order.Status is not (OrderStatus.Placed or OrderStatus.Pending or OrderStatus.Failed))
-            throw new OrderRuleException("order.cancel", "Only a placed order can be cancelled.");
+            throw new OrderRuleException(OrderingErrors.Cancel, "Only a placed order can be cancelled.");
 
         foreach (var line in order.Lines)
         {

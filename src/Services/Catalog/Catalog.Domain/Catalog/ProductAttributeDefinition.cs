@@ -32,7 +32,7 @@ public sealed class ProductAttributeDefinition : AggregateRoot
         DateTime utcNow)
     {
         if (categoryId == Guid.Empty)
-            throw new DomainException("attribute.category", "Attribute category is required.");
+            throw new DomainException(CatalogErrors.AttributeCategory, "Attribute category is required.");
 
         return new ProductAttributeDefinition
         {
@@ -58,11 +58,11 @@ public sealed class ProductAttributeDefinition : AggregateRoot
     private static string RequireName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("attribute.name", "Attribute name is required.");
+            throw new DomainException(CatalogErrors.AttributeName, "Attribute name is required.");
 
         var trimmed = name.Trim();
         if (trimmed.Length > MaxNameLength)
-            throw new DomainException("attribute.name_length", "Attribute name cannot exceed 100 characters.");
+            throw new DomainException(CatalogErrors.AttributeNameLength, "Attribute name cannot exceed 100 characters.");
 
         return trimmed;
     }
@@ -70,11 +70,11 @@ public sealed class ProductAttributeDefinition : AggregateRoot
     public static string NormalizeCode(string code)
     {
         if (string.IsNullOrWhiteSpace(code))
-            throw new DomainException("attribute.code", "Attribute code is required.");
+            throw new DomainException(CatalogErrors.AttributeCodeRequired, "Attribute code is required.");
 
         var normalized = code.Trim().ToLowerInvariant();
         if (normalized.Length > MaxCodeLength || !Regex.IsMatch(normalized, "^[a-z][a-z0-9_]*$"))
-            throw new DomainException("attribute.code_format", "Attribute code must start with a letter and contain only lowercase letters, digits, or underscores.");
+            throw new DomainException(CatalogErrors.AttributeCodeFormat, "Attribute code must start with a letter and contain only lowercase letters, digits, or underscores.");
 
         return normalized;
     }
@@ -82,7 +82,7 @@ public sealed class ProductAttributeDefinition : AggregateRoot
     private static int RequireSort(int sortOrder)
     {
         if (sortOrder < 0)
-            throw new DomainException("attribute.sort", "Attribute sort order cannot be negative.");
+            throw new DomainException(CatalogErrors.AttributeSort, "Attribute sort order cannot be negative.");
 
         return sortOrder;
     }

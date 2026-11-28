@@ -20,11 +20,11 @@ public sealed class OrderLine
     internal static OrderLine Request(Guid variantId, int quantity, Guid reservationId)
     {
         if (variantId == Guid.Empty)
-            throw new OrderRuleException("order.variant", "A variant is required.");
+            throw new OrderRuleException(OrderingErrors.Variant, "A variant is required.");
         if (quantity <= 0)
-            throw new OrderRuleException("order.quantity", "Quantity must be greater than zero.");
+            throw new OrderRuleException(OrderingErrors.Quantity, "Quantity must be greater than zero.");
         if (reservationId == Guid.Empty)
-            throw new OrderRuleException("order.reservation", "A reservation id is required.");
+            throw new OrderRuleException(OrderingErrors.Reservation, "A reservation id is required.");
 
         return new OrderLine
         {
@@ -37,13 +37,13 @@ public sealed class OrderLine
     internal void Capture(string sku, string productName, decimal unitPrice, string currency)
     {
         if (PriceCaptured)
-            throw new OrderRuleException("order.snapshot", "The line price was already captured.");
+            throw new OrderRuleException(OrderingErrors.Snapshot, "The line price was already captured.");
         if (string.IsNullOrWhiteSpace(sku))
-            throw new OrderRuleException("order.sku", "SKU is required on the price snapshot.");
+            throw new OrderRuleException(OrderingErrors.Sku, "SKU is required on the price snapshot.");
         if (unitPrice <= 0)
-            throw new OrderRuleException("order.price", "Checkout price must be greater than zero.");
+            throw new OrderRuleException(OrderingErrors.Price, "Checkout price must be greater than zero.");
         if (string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3)
-            throw new OrderRuleException("order.currency", "Currency must be a 3-letter ISO code.");
+            throw new OrderRuleException(OrderingErrors.Currency, "Currency must be a 3-letter ISO code.");
 
         Sku = sku.Trim();
         ProductName = string.IsNullOrWhiteSpace(productName) ? sku.Trim() : productName.Trim();

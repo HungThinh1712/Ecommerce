@@ -71,11 +71,11 @@ public sealed class ProductVariant
     private static string RequireName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("variant.name", "Variant name is required.");
+            throw new DomainException(CatalogErrors.VariantName, "Variant name is required.");
 
         var trimmed = name.Trim();
         if (trimmed.Length > 200)
-            throw new DomainException("variant.name_length", "Variant name cannot exceed 200 characters.");
+            throw new DomainException(CatalogErrors.VariantNameLength, "Variant name cannot exceed 200 characters.");
 
         return trimmed;
     }

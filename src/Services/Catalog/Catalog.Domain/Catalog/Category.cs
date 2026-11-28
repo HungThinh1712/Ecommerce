@@ -40,7 +40,7 @@ public sealed class Category : AggregateRoot
     {
         EnsureMutable();
         if (parentCategoryId == Id)
-            throw new DomainException("category.parent", "A category cannot be its own parent.");
+            throw new DomainException(CatalogErrors.CategoryParent, "A category cannot be its own parent.");
 
         Name = RequireName(name);
         Slug = slug;
@@ -63,7 +63,7 @@ public sealed class Category : AggregateRoot
     private void EnsureMutable()
     {
         if (IsDeleted)
-            throw new DomainException("category.deleted", "Deleted categories cannot be changed.");
+            throw new DomainException(CatalogErrors.CategoryDeleted, "Deleted categories cannot be changed.");
     }
 
     private void Touch(DateTime utcNow)
@@ -75,11 +75,11 @@ public sealed class Category : AggregateRoot
     private static string RequireName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("category.name", "Category name is required.");
+            throw new DomainException(CatalogErrors.CategoryName, "Category name is required.");
 
         var trimmed = name.Trim();
         if (trimmed.Length > MaxNameLength)
-            throw new DomainException("category.name_length", "Category name cannot exceed 150 characters.");
+            throw new DomainException(CatalogErrors.CategoryNameLength, "Category name cannot exceed 150 characters.");
 
         return trimmed;
     }
@@ -91,7 +91,7 @@ public sealed class Category : AggregateRoot
 
         var trimmed = description.Trim();
         if (trimmed.Length > MaxDescriptionLength)
-            throw new DomainException("category.description_length", "Category description cannot exceed 2000 characters.");
+            throw new DomainException(CatalogErrors.CategoryDescriptionLength, "Category description cannot exceed 2000 characters.");
 
         return trimmed;
     }

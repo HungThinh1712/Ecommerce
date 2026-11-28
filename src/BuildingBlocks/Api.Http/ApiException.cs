@@ -1,16 +1,12 @@
-using System.Diagnostics;
-using FluentValidation;
-using Serilog.Context;
-
 namespace Ecommerce.Http;
 
 public sealed class ApiException : Exception
 {
     public int StatusCode { get; }
-    public string Code { get; }
+    public int Code { get; }
     public IReadOnlyDictionary<string, string[]>? Errors { get; }
 
-    public ApiException(int statusCode, string code, string message, IReadOnlyDictionary<string, string[]>? errors = null)
+    public ApiException(int statusCode, int code, string message, IReadOnlyDictionary<string, string[]>? errors = null)
         : base(message)
     {
         StatusCode = statusCode;
@@ -18,5 +14,5 @@ public sealed class ApiException : Exception
         Errors = errors;
     }
 
-    public static ApiException NotFound(string message) => new(404, "not_found", message);
+    public static ApiException NotFound(int code, string message) => new(404, code, message);
 }

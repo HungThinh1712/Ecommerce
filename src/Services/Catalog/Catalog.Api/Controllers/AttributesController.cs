@@ -1,3 +1,4 @@
+using Catalog.Api.Contracts;
 using Catalog.Application.Abstractions;
 using Catalog.Application.Catalog;
 using Catalog.Application.Catalog.Attributes;

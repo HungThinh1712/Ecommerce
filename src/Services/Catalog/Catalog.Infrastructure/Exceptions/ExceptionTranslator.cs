@@ -1,5 +1,6 @@
 using Catalog.Application.Abstractions;
 using Catalog.Application.Common;
+using Catalog.Domain.Common;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -26,11 +27,11 @@ public sealed class ExceptionTranslator : IExceptionTranslator
                 var errors = validation.Errors
                     .GroupBy(error => error.PropertyName)
                     .ToDictionary(group => group.Key, group => group.Select(error => error.ErrorMessage).Distinct().ToArray());
-                return new TranslatedException(400, "One or more validation errors occurred.", "validation", errors);
+                return new TranslatedException(400, "One or more validation errors occurred.", CatalogErrors.Validation, errors);
             case DbUpdateConcurrencyException:
-                return new TranslatedException(412, "The resource was updated by someone else. Reload it and retry.", "concurrency", null);
+                return new TranslatedException(412, "The resource was updated by someone else. Reload it and retry.", CatalogErrors.PreconditionFailed, null);
             case DbUpdateException db when db.InnerException is MySqlException { Number: 1062 }:
-                return new TranslatedException(409, "A unique value is already in use.", "conflict", null);
+                return new TranslatedException(409, "A unique value is already in use.", CatalogErrors.Conflict, null);
             default:
                 _logger.LogError(exception, "Unhandled exception");
                 return null;

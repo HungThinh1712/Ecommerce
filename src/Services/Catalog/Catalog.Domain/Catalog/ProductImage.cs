@@ -33,12 +33,12 @@ public sealed class ProductImage
     private static string RequireUrl(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
-            throw new DomainException("image.url", "Image URL is required.");
+            throw new DomainException(CatalogErrors.ImageUrl, "Image URL is required.");
 
         var trimmed = url.Trim();
         if (trimmed.Length > 2048 || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            throw new DomainException("image.url", "Image URL must be an absolute http or https URL.");
+            throw new DomainException(CatalogErrors.ImageUrl, "Image URL must be an absolute http or https URL.");
 
         return trimmed;
     }
@@ -50,7 +50,7 @@ public sealed class ProductImage
 
         var trimmed = altText.Trim();
         if (trimmed.Length > 300)
-            throw new DomainException("image.alt", "Image alt text cannot exceed 300 characters.");
+            throw new DomainException(CatalogErrors.ImageAlt, "Image alt text cannot exceed 300 characters.");
 
         return trimmed;
     }

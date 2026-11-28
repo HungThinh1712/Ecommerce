@@ -27,9 +27,9 @@ public sealed class DeleteCategoryCommandHandler : IRequestHandler<DeleteCategor
         var category = await _categories.GetByIdAsync(command.Id, cancellationToken) ?? throw AppException.NotFound("Category was not found.");
         Versions.EnsureMatch(category.Version, command.ExpectedVersion);
         if (await _categories.HasChildrenAsync(category.Id, cancellationToken))
-            throw AppException.Conflict("category.children", "Remove child categories before deleting this category.");
+            throw AppException.Conflict(CatalogErrors.CategoryChildren, "Remove child categories before deleting this category.");
         if (await _categories.HasProductsAsync(category.Id, cancellationToken))
-            throw AppException.Conflict("category.products", "Reassign products before deleting this category.");
+            throw AppException.Conflict(CatalogErrors.CategoryProducts, "Reassign products before deleting this category.");
 
         category.SoftDelete(_clock.UtcNow);
         _cache.MarkCategoriesChanged();

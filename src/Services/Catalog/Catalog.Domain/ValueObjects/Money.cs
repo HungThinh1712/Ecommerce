@@ -11,13 +11,13 @@ public readonly record struct Money
     public Money(decimal amount, string currency)
     {
         if (amount <= 0)
-            throw new DomainException("price.amount", "Price must be greater than zero.");
+            throw new DomainException(CatalogErrors.PriceAmount, "Price must be greater than zero.");
 
         if (amount != decimal.Round(amount, 2, MidpointRounding.ToEven))
-            throw new DomainException("price.scale", "Price supports at most two decimal places.");
+            throw new DomainException(CatalogErrors.PriceScale, "Price supports at most two decimal places.");
 
         if (string.IsNullOrWhiteSpace(currency) || !Regex.IsMatch(currency.Trim(), "^[A-Za-z]{3}$"))
-            throw new DomainException("price.currency", "Currency must be a 3-letter ISO code.");
+            throw new DomainException(CatalogErrors.PriceCurrency, "Currency must be a 3-letter ISO code.");
 
         Amount = amount;
         Currency = currency.Trim().ToUpperInvariant();

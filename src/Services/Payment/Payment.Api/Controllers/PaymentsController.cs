@@ -32,7 +32,7 @@ public sealed class PaymentsController : ControllerBase
     [HttpGet("{id:guid}")]
     public IActionResult Get(Guid id)
     {
-        var receipt = _payments.Find(id) ?? throw ApiException.NotFound("Payment was not found.");
+        var receipt = _payments.Find(id) ?? throw ApiException.NotFound(PaymentErrors.NotFound, "Payment was not found.");
         return Ok(receipt);
     }
 }

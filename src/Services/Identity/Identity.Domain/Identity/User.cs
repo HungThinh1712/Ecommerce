@@ -32,7 +32,7 @@ public sealed class User : AggregateRoot
     public static User Register(EmailAddress email, string passwordHash, string displayName, UserRole role, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(passwordHash))
-            throw new DomainException("user.password", "Password hash is required.");
+            throw new DomainException(IdentityErrors.UserPassword, "Password hash is required.");
 
         var user = new User
         {
@@ -50,10 +50,10 @@ public sealed class User : AggregateRoot
     public void EnsureCanAuthenticate(DateTime utcNow)
     {
         if (Status != UserStatus.Active)
-            throw new DomainException("user.disabled", "This account is disabled.");
+            throw new DomainException(IdentityErrors.UserDisabled, "This account is disabled.");
 
         if (LockoutEnd is not null && LockoutEnd > utcNow)
-            throw new DomainException("user.locked", "This account is temporarily locked.");
+            throw new DomainException(IdentityErrors.UserLocked, "This account is temporarily locked.");
     }
 
     public void RecordFailedAccess(DateTime utcNow)
@@ -75,7 +75,7 @@ public sealed class User : AggregateRoot
     public void ReplacePasswordHash(string passwordHash, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(passwordHash))
-            throw new DomainException("user.password", "Password hash is required.");
+            throw new DomainException(IdentityErrors.UserPassword, "Password hash is required.");
 
         PasswordHash = passwordHash;
         UpdatedAt = utcNow;
@@ -86,11 +86,11 @@ public sealed class User : AggregateRoot
     private static string RequireDisplayName(string displayName)
     {
         if (string.IsNullOrWhiteSpace(displayName))
-            throw new DomainException("user.display_name", "Display name is required.");
+            throw new DomainException(IdentityErrors.UserDisplayName, "Display name is required.");
 
         var trimmed = displayName.Trim();
         if (trimmed.Length > MaxDisplayNameLength)
-            throw new DomainException("user.display_name_length", "Display name cannot exceed 100 characters.");
+            throw new DomainException(IdentityErrors.UserDisplayNameLength, "Display name cannot exceed 100 characters.");
 
         return trimmed;
     }

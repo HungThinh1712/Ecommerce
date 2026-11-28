@@ -5,6 +5,7 @@ using Ecommerce.Http;
 using Catalog.Api.Security;
 using Catalog.Application;
 using Catalog.Application.Abstractions;
+using Catalog.Domain.Common;
 using Catalog.Domain.Security;
 using Catalog.Infrastructure;
 using Catalog.Infrastructure.Persistence;
@@ -25,6 +26,7 @@ Log.Logger = new LoggerConfiguration()
 builder.Host.UseSerilog();
 ValidateSecurity(builder);
 
+builder.Services.AddSingleton(new ApiService("catalog", CatalogErrors.Service));
 builder.Services.AddSingleton<IApiProblemTranslator, CatalogProblemTranslator>();
 builder.Services.AddCatalogApplication();
 builder.Services.AddCatalogInfrastructure(builder.Configuration);

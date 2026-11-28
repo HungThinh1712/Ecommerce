@@ -25,7 +25,7 @@ public sealed class ConfirmOrderCommandHandler : IRequestHandler<ConfirmOrderCom
         if (order.Status == OrderStatus.Confirmed)
             return OrderMapper.ToDto(order);
         if (order.Status != OrderStatus.Placed)
-            throw new OrderRuleException("order.state", $"Order is {order.Status} and cannot continue this step.");
+            throw new OrderRuleException(OrderingErrors.State, $"Order is {order.Status} and cannot continue this step.");
 
         await _payments.ChargeAsync(order.Id, order.Total, order.Currency, cancellationToken);
 

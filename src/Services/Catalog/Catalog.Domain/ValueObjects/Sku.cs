@@ -12,11 +12,11 @@ public readonly record struct Sku
     public Sku(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new DomainException("sku.required", "SKU is required.");
+            throw new DomainException(CatalogErrors.SkuRequired, "SKU is required.");
 
         var normalized = value.Trim().ToUpperInvariant();
         if (normalized.Length is < 2 or > MaxLength || !Regex.IsMatch(normalized, "^[A-Z0-9][A-Z0-9_-]{1,63}$"))
-            throw new DomainException("sku.format", "SKU must be 2-64 characters and contain only letters, digits, hyphens, or underscores.");
+            throw new DomainException(CatalogErrors.SkuFormat, "SKU must be 2-64 characters and contain only letters, digits, hyphens, or underscores.");
 
         Value = normalized;
     }

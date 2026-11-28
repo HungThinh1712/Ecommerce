@@ -2,6 +2,7 @@ using Catalog.Application.Abstractions;
 using Catalog.Application.Behaviors;
 using Catalog.Application.Common;
 using Catalog.Domain.Catalog;
+using Catalog.Domain.Common;
 using Catalog.Domain.Enums;
 using EventBus.Messages.Events;
 using FluentValidation;
@@ -30,7 +31,7 @@ public sealed class ReserveStockCommandHandler : IRequestHandler<ReserveStockCom
         if (existing is not null)
         {
             if (existing.VariantId != command.VariantId || existing.Quantity != command.Quantity)
-                throw AppException.Conflict("reservation.conflict", "Reservation id was already used with different details.");
+                throw AppException.Conflict(CatalogErrors.ReservationConflict, "Reservation id was already used with different details.");
 
             var current = await _inventory.GetOfferAsync(existing.VariantId, cancellationToken) ?? throw AppException.NotFound("Variant was not found.");
             return ToResult(existing, current);
@@ -38,11 +39,11 @@ public sealed class ReserveStockCommandHandler : IRequestHandler<ReserveStockCom
 
         var offer = await _inventory.GetOfferAsync(command.VariantId, cancellationToken) ?? throw AppException.NotFound("Variant was not found.");
         if (offer.ProductDeleted || offer.ProductStatus != ProductStatus.Active.ToString() || !offer.VariantActive)
-            throw AppException.Conflict("variant.unavailable", "Variant is not available for sale.");
+            throw AppException.Conflict(CatalogErrors.VariantUnavailable, "Variant is not available for sale.");
 
         var now = _clock.UtcNow;
         if (!await _inventory.TryReserveAsync(command.VariantId, command.Quantity, now, cancellationToken))
-            throw AppException.Conflict("inventory.insufficient", "Insufficient stock to reserve the requested quantity.");
+            throw AppException.Conflict(CatalogErrors.InventoryInsufficient, "Insufficient stock to reserve the requested quantity.");
 
         var reservation = StockReservation.Create(command.ReservationId, command.VariantId, command.Quantity, now);
         await _reservations.AddAsync(reservation, cancellationToken);

@@ -7,4 +7,4 @@ using MySqlConnector;
 
 namespace Catalog.Infrastructure.Exceptions;
 
-public sealed record TranslatedException(int Status, string Title, string Code, IReadOnlyDictionary<string, string[]>? Errors);
+public sealed record TranslatedException(int Status, string Title, int Code, IReadOnlyDictionary<string, string[]>? Errors);

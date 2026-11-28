@@ -14,6 +14,7 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 builder.Host.UseSerilog();
 ValidateSecurity(builder);
 builder.Services.AddSingleton<PaymentStore>();
+builder.Services.AddSingleton(new ApiService("payment", PaymentErrors.Service));
 builder.Services.AddSingleton<IApiProblemTranslator, EmptyApiProblemTranslator>();
 builder.Services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(typeof(Program).Assembly));
 builder.Services.AddValidatorsFromAssemblyContaining<ChargePaymentCommandValidator>();

@@ -17,13 +17,13 @@ internal static class CategoryRules
             return;
 
         if (parentId == selfId)
-            throw AppException.Validation("category.parent", "A category cannot be its own parent.");
+            throw AppException.Validation(CatalogErrors.CategoryParent, "A category cannot be its own parent.");
 
         var cursor = parentId;
         for (var depth = 0; depth < 20 && cursor is not null; depth++)
         {
             if (cursor == selfId)
-                throw AppException.Conflict("category.cycle", "Category parent would create a cycle.");
+                throw AppException.Conflict(CatalogErrors.CategoryCycle, "Category parent would create a cycle.");
 
             var parent = await categories.GetByIdAsync(cursor.Value, cancellationToken) ?? throw AppException.NotFound("Parent category was not found.");
             cursor = parent.ParentCategoryId;
@@ -46,7 +46,7 @@ internal static class CategoryRules
             return slug;
 
         if (!string.IsNullOrWhiteSpace(requestedSlug))
-            throw AppException.Conflict("slug.taken", "Slug is already in use.");
+            throw AppException.Conflict(CatalogErrors.SlugTaken, "Slug is already in use.");
 
         for (var suffix = 2; suffix <= 50; suffix++)
         {
@@ -55,7 +55,7 @@ internal static class CategoryRules
                 return candidate;
         }
 
-        throw AppException.Conflict("slug.taken", "Could not allocate a unique slug.");
+        throw AppException.Conflict(CatalogErrors.SlugTaken, "Could not allocate a unique slug.");
     }
 
     public static CategoryDto ToDto(Category category) =>

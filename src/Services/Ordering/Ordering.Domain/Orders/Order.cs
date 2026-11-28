@@ -21,11 +21,11 @@ public sealed class Order
     public static Order Begin(Guid customerId, IReadOnlyList<(Guid VariantId, int Quantity, Guid ReservationId)> lines, DateTime utcNow)
     {
         if (customerId == Guid.Empty)
-            throw new OrderRuleException("order.customer", "Customer is required.");
+            throw new OrderRuleException(OrderingErrors.Customer, "Customer is required.");
         if (lines.Count is < 1 or > 20)
-            throw new OrderRuleException("order.lines", "An order must contain between 1 and 20 lines.");
+            throw new OrderRuleException(OrderingErrors.Lines, "An order must contain between 1 and 20 lines.");
         if (lines.Select(line => line.VariantId).Distinct().Count() != lines.Count)
-            throw new OrderRuleException("order.duplicate_variant", "Each variant can appear only once on an order.");
+            throw new OrderRuleException(OrderingErrors.DuplicateVariant, "Each variant can appear only once on an order.");
 
         var order = new Order
         {
@@ -43,12 +43,12 @@ public sealed class Order
     {
         EnsureStatus(OrderStatus.Pending);
         var line = _lines.FirstOrDefault(item => item.ReservationId == reservationId)
-            ?? throw new OrderRuleException("order.line", "Reservation was not found on this order.");
+            ?? throw new OrderRuleException(OrderingErrors.Line, "Reservation was not found on this order.");
         line.Capture(sku, productName, unitPrice, currency);
         if (string.IsNullOrEmpty(Currency))
             Currency = line.Currency;
         else if (!string.Equals(Currency, line.Currency, StringComparison.Ordinal))
-            throw new OrderRuleException("order.currency_mix", "Every line must use the same currency.");
+            throw new OrderRuleException(OrderingErrors.CurrencyMix, "Every line must use the same currency.");
 
         UpdatedAt = utcNow;
     }
@@ -57,7 +57,7 @@ public sealed class Order
     {
         EnsureStatus(OrderStatus.Pending);
         if (_lines.Any(line => !line.PriceCaptured))
-            throw new OrderRuleException("order.price_missing", "Every line needs a catalog price before the order can be placed.");
+            throw new OrderRuleException(OrderingErrors.PriceMissing, "Every line needs a catalog price before the order can be placed.");
 
         Total = _lines.Sum(line => line.LineTotal);
         Status = OrderStatus.Placed;
@@ -67,7 +67,7 @@ public sealed class Order
     public void MarkFailed(string reason, DateTime utcNow)
     {
         if (Status is OrderStatus.Confirmed or OrderStatus.Cancelled)
-            throw new OrderRuleException("order.state", "This order can no longer be failed.");
+            throw new OrderRuleException(OrderingErrors.State, "This order can no longer be failed.");
 
         Status = OrderStatus.Failed;
         FailureReason = string.IsNullOrWhiteSpace(reason) ? "Checkout failed." : reason.Trim();
@@ -86,7 +86,7 @@ public sealed class Order
         if (Status == OrderStatus.Cancelled)
             return;
         if (Status is not (OrderStatus.Placed or OrderStatus.Pending or OrderStatus.Failed))
-            throw new OrderRuleException("order.cancel", "Only a placed order can be cancelled.");
+            throw new OrderRuleException(OrderingErrors.Cancel, "Only a placed order can be cancelled.");
 
         Status = OrderStatus.Cancelled;
         FailureReason = string.IsNullOrWhiteSpace(reason) ? "Cancelled." : reason.Trim();
@@ -122,6 +122,6 @@ public sealed class Order
     private void EnsureStatus(OrderStatus expected)
     {
         if (Status != expected)
-            throw new OrderRuleException("order.state", $"Order is {Status} and cannot continue this step.");
+            throw new OrderRuleException(OrderingErrors.State, $"Order is {Status} and cannot continue this step.");
     }
 }

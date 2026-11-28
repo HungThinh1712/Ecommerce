@@ -2,6 +2,7 @@ using Catalog.Application.Abstractions;
 using Catalog.Application.Behaviors;
 using Catalog.Application.Common;
 using Catalog.Domain.Catalog;
+using Catalog.Domain.Common;
 using Catalog.Domain.Enums;
 using EventBus.Messages.Events;
 using FluentValidation;
@@ -32,11 +33,11 @@ public sealed class ReleaseStockCommandHandler : IRequestHandler<ReleaseStockCom
             return new ReservationResult(reservation.Id, offer.VariantId, offer.Sku, offer.UnitPrice, offer.Currency, reservation.Quantity, reservation.Status.ToString());
 
         if (reservation.Status != ReservationStatus.Active)
-            throw AppException.Conflict("reservation.state", "Only an active reservation can be released.");
+            throw AppException.Conflict(CatalogErrors.ReservationState, "Only an active reservation can be released.");
 
         var now = _clock.UtcNow;
         if (!await _inventory.TryReleaseAsync(reservation.VariantId, reservation.Quantity, now, cancellationToken))
-            throw AppException.Conflict("inventory.release", "Reserved stock could not be released.");
+            throw AppException.Conflict(CatalogErrors.InventoryRelease, "Reserved stock could not be released.");
 
         reservation.Release(now);
         var snapshot = await _inventory.GetSnapshotAsync(reservation.VariantId, cancellationToken) ?? throw AppException.NotFound("Variant was not found.");
