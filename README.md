@@ -25,8 +25,8 @@ Storefront repo: [Ecommerce-Frontend](https://github.com/HungThinh1712/Ecommerce
 
 Shared code lives under `src/BuildingBlocks`:
 
-- `EventBus.Messages` — product and order integration events
-- `Api.Http` — problem+json errors, correlation id, service error codes
+- `EventBus.Messages` - product and order integration events
+- `Api.Http` - problem+json errors, correlation id, service error codes
 
 ## Services and stores
 
@@ -91,12 +91,12 @@ Same pattern shows up in Identity and Ordering (Domain / Application / Infrastru
 
 What Catalog actually does with those tools:
 
-- **MediatR** — write commands mutate aggregates; queries hit read models / EF projections
-- **EF Core + MySQL** — products, variants, inventories, outbox in one database
-- **Redis** — cache-aside for product list/detail and categories (not the reservation path)
-- **Outbox** — product change + `OutboxMessages` row share one MySQL transaction; a hosted worker publishes to RabbitMQ
-- **Concurrency** — product edits use a `Version` column and require `If-Match`; stale token → **412**
-- **Stock** — reservation bumps `ReservedQuantity` only when free stock covers the qty; otherwise **409**
+- **MediatR** - write commands mutate aggregates; queries hit read models / EF projections
+- **EF Core + MySQL** - products, variants, inventories, outbox in one database
+- **Redis** - cache-aside for product list/detail and categories (not the reservation path)
+- **Outbox** - product change + `OutboxMessages` row share one MySQL transaction; a hosted worker publishes to RabbitMQ
+- **Concurrency** - product edits use a `Version` column and require `If-Match`; stale token -> **412**
+- **Stock** - reservation bumps `ReservedQuantity` only when free stock covers the qty; otherwise **409**
 
 ## Checkout sequence
 
@@ -181,8 +181,8 @@ src/
 
 1. Login against `/api/v1/auth/login`.
 2. Send `Authorization: Bearer {accessToken}`.
-3. `GET /api/v1/products` — Active catalog rows.
+3. `GET /api/v1/products` - Active catalog rows.
 4. `POST /api/v1/orders` with `{ "lines": [{ "variantId", "quantity" }] }`.
 5. Confirm with an Admin (or InventoryManager) token when you want payment + stock commit.
 
-That walks the main path: JWT → Catalog stock → Mongo order → Payment → Reporting events.
+That walks the main path: JWT -> Catalog stock -> Mongo order -> Payment -> Reporting events.
