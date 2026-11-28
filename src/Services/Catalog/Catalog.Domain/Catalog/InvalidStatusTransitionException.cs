@@ -1,0 +1,14 @@
+using Catalog.Domain.Common;
+using Catalog.Domain.Enums;
+using Catalog.Domain.Events;
+using Catalog.Domain.ValueObjects;
+
+namespace Catalog.Domain.Catalog;
+
+public sealed class InvalidStatusTransitionException : DomainException
+{
+    public InvalidStatusTransitionException(ProductStatus from, ProductStatus to)
+        : base("product.status_transition", $"Cannot change product status from {from} to {to}.")
+    {
+    }
+}

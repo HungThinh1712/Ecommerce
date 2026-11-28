@@ -49,7 +49,7 @@ public sealed class ProductsController : ControllerBase
     {
         var product = await _mediator.Send(new GetProductByIdQuery(id, !_currentUser.CanViewUnpublished, _currentUser.HasPermission(Permissions.InventoryRead)), cancellationToken);
         if (product is null)
-            return NotFound();
+            throw AppException.NotFound("Product was not found.");
 
         SetETag(product.Version);
         return Ok(product);
@@ -135,72 +135,4 @@ public sealed class ProductsController : ControllerBase
     }
 
     private void SetETag(long version) => Response.Headers.ETag = ETags.Format(version);
-}
-
-public sealed record UpdateProductBody(string Name, string? Slug, string? Description, string? MetadataJson, Guid CategoryId, IReadOnlyList<AttributeInput>? Attributes);
-public sealed record ChangeStatusBody(ProductStatus Status);
-public sealed record VariantBody(string Sku, string Name, decimal Price, string Currency, int Quantity);
-public sealed record UpdateVariantBody(string Name, decimal Price, string Currency, bool IsActive);
-public sealed record ImageBody(string Url, string? AltText, int SortOrder, bool IsPrimary);
-
-[ApiController]
-[Route("api/v1")]
-public sealed class AttributesController : ControllerBase
-{
-    private readonly IMediator _mediator;
-
-    public AttributesController(IMediator mediator) => _mediator = mediator;
-
-    [Authorize(Policy = Permissions.CategoryManage)]
-    [HttpPost("categories/{id:guid}/attributes")]
-    public async Task<IActionResult> Create(Guid id, AttributeBody body, CancellationToken cancellationToken)
-    {
-        var result = await _mediator.Send(new CreateAttributeCommand(id, body.Name, body.Code, body.DataType, body.IsRequired, body.SortOrder), cancellationToken);
-        return Created($"/api/v1/attributes/{result.Id}", result);
-    }
-
-    [Authorize(Policy = Permissions.ProductRead)]
-    [HttpGet("categories/{id:guid}/attributes")]
-    public async Task<IActionResult> List(Guid id, CancellationToken cancellationToken) =>
-        Ok(await _mediator.Send(new GetAttributesByCategoryQuery(id), cancellationToken));
-
-    [Authorize(Policy = Permissions.CategoryManage)]
-    [HttpPut("attributes/{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, UpdateAttributeBody body, CancellationToken cancellationToken) =>
-        Ok(await _mediator.Send(new UpdateAttributeCommand(id, body.Name, body.IsRequired, body.SortOrder), cancellationToken));
-
-    [Authorize(Policy = Permissions.CategoryManage)]
-    [HttpDelete("attributes/{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
-    {
-        await _mediator.Send(new DeleteAttributeCommand(id), cancellationToken);
-        return NoContent();
-    }
-}
-
-public sealed record AttributeBody(string Name, string Code, AttributeDataType DataType, bool IsRequired, int SortOrder);
-public sealed record UpdateAttributeBody(string Name, bool IsRequired, int SortOrder);
-
-[ApiController]
-[Route("api/v1/inventory/reservations")]
-public sealed class InventoryController : ControllerBase
-{
-    private readonly IMediator _mediator;
-
-    public InventoryController(IMediator mediator) => _mediator = mediator;
-
-    [Authorize(Policy = Permissions.InventoryUpdate)]
-    [HttpPost]
-    public async Task<IActionResult> Reserve(ReserveStockCommand command, CancellationToken cancellationToken) =>
-        Ok(await _mediator.Send(command, cancellationToken));
-
-    [Authorize(Policy = Permissions.InventoryUpdate)]
-    [HttpPost("{id:guid}/release")]
-    public async Task<IActionResult> Release(Guid id, CancellationToken cancellationToken) =>
-        Ok(await _mediator.Send(new ReleaseStockCommand(id), cancellationToken));
-
-    [Authorize(Policy = Permissions.InventoryUpdate)]
-    [HttpPost("{id:guid}/commit")]
-    public async Task<IActionResult> Commit(Guid id, CancellationToken cancellationToken) =>
-        Ok(await _mediator.Send(new CommitStockCommand(id), cancellationToken));
 }

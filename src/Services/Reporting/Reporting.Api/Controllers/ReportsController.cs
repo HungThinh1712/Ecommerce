@@ -1,4 +1,3 @@
-using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Reporting.Application.Reports;
@@ -25,32 +24,4 @@ public sealed class ReportsController : ControllerBase
     [HttpGet("orders")]
     public async Task<IActionResult> Orders([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? status, CancellationToken cancellationToken) =>
         Ok(await _mediator.Send(new GetOrderReportQuery(from, to, status), cancellationToken));
-}
-
-public sealed class ProblemMiddleware
-{
-    private readonly RequestDelegate _next;
-
-    public ProblemMiddleware(RequestDelegate next) => _next = next;
-
-    public async Task Invoke(HttpContext context)
-    {
-        try
-        {
-            await _next(context);
-        }
-        catch (Exception ex)
-        {
-            var (status, title) = ex switch
-            {
-                ValidationException => (400, "One or more validation errors occurred."),
-                _ => (500, "An unexpected error occurred.")
-            };
-            if (status >= 500)
-                context.RequestServices.GetRequiredService<ILogger<ProblemMiddleware>>().LogError(ex, "Unhandled report request");
-
-            context.Response.StatusCode = status;
-            await Results.Problem(title: title, statusCode: status, detail: status >= 500 ? "An unexpected error occurred." : title).ExecuteAsync(context);
-        }
-    }
 }

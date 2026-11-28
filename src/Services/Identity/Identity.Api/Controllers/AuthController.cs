@@ -1,5 +1,3 @@
-using FluentValidation;
-using Identity.Application.Common;
 using Identity.Application.Identity;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -50,33 +48,4 @@ public sealed class AuthController : ControllerBase
     [HttpGet("me")]
     public async Task<ActionResult<CurrentUserResponse>> Me(CancellationToken cancellationToken) =>
         Ok(await _mediator.Send(new GetCurrentUserQuery(), cancellationToken));
-}
-
-public sealed class ProblemMiddleware
-{
-    private readonly RequestDelegate _next;
-
-    public ProblemMiddleware(RequestDelegate next) => _next = next;
-
-    public async Task Invoke(HttpContext context)
-    {
-        try
-        {
-            await _next(context);
-        }
-        catch (Exception ex)
-        {
-            var (status, title, code) = ex switch
-            {
-                ValidationException => (400, "One or more validation errors occurred.", "validation"),
-                AppException app => (app.StatusCode, app.Message, app.Code),
-                _ => (500, "An unexpected error occurred.", "server_error")
-            };
-            if (status >= 500)
-                context.RequestServices.GetRequiredService<ILogger<ProblemMiddleware>>().LogError(ex, "Unhandled identity request");
-
-            context.Response.StatusCode = status;
-            await Results.Problem(title: title, statusCode: status, detail: status >= 500 ? "An unexpected error occurred." : title, extensions: new Dictionary<string, object?> { ["code"] = code }).ExecuteAsync(context);
-        }
-    }
 }

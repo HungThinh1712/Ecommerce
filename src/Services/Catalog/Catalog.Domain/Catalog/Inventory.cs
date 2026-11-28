@@ -88,11 +88,3 @@ public sealed class Inventory
         UpdatedAt = utcNow;
     }
 }
-
-public sealed class InsufficientStockException : DomainException
-{
-    public InsufficientStockException()
-        : base("inventory.insufficient", "Insufficient stock to reserve the requested quantity.")
-    {
-    }
-}

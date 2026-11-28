@@ -6,39 +6,6 @@ using Ordering.Domain.Orders;
 
 namespace Ordering.Infrastructure.Persistence;
 
-public sealed class OrderDocument
-{
-    public Guid Id { get; set; }
-    public Guid CustomerId { get; set; }
-    public string Status { get; set; } = "";
-    public string Currency { get; set; } = "";
-    public decimal Total { get; set; }
-    public string? FailureReason { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime? UpdatedAt { get; set; }
-    public List<OrderLineDocument> Lines { get; set; } = [];
-    public List<StoredIntegrationEvent> UnpublishedEvents { get; set; } = [];
-}
-
-public sealed class OrderLineDocument
-{
-    public Guid VariantId { get; set; }
-    public Guid ReservationId { get; set; }
-    public string Sku { get; set; } = "";
-    public string ProductName { get; set; } = "";
-    public decimal UnitPrice { get; set; }
-    public string Currency { get; set; } = "";
-    public int Quantity { get; set; }
-    public bool PriceCaptured { get; set; }
-}
-
-public sealed class StoredIntegrationEvent
-{
-    public Guid EventId { get; set; }
-    public string Type { get; set; } = "";
-    public string Payload { get; set; } = "";
-}
-
 public sealed class MongoOrderRepository : IOrderRepository
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

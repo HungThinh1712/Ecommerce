@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/BuildingBlocks/">
+    <Project Path="BuildingBlocks/Api.Http/Api.Http.csproj" />
     <Project Path="BuildingBlocks/EventBus.Messages/EventBus.Messages.csproj" />
   </Folder>
   <Folder Name="/Services/" />

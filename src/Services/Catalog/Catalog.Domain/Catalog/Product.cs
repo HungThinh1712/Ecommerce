@@ -350,11 +350,3 @@ public sealed class Product : AggregateRoot
         return categoryId;
     }
 }
-
-public sealed class InvalidStatusTransitionException : DomainException
-{
-    public InvalidStatusTransitionException(ProductStatus from, ProductStatus to)
-        : base("product.status_transition", $"Cannot change product status from {from} to {to}.")
-    {
-    }
-}

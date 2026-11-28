@@ -33,8 +33,12 @@ public sealed class ReportReader : IReportReader
 
     public async Task<IReadOnlyList<InventoryRow>> InventoryAsync(CancellationToken cancellationToken)
     {
-        return await _db.CatalogItems.AsNoTracking()
+        var items = await _db.CatalogItems.AsNoTracking()
+            .Include(item => item.Variants)
             .Where(item => item.Status != "Deleted")
+            .ToListAsync(cancellationToken);
+
+        return items
             .SelectMany(item => item.Variants.Select(variant => new InventoryRow(
                 item.ProductId,
                 item.Name,
@@ -48,7 +52,7 @@ public sealed class ReportReader : IReportReader
                 variant.ReservedQuantity)))
             .OrderBy(row => row.ProductName)
             .ThenBy(row => row.Sku)
-            .ToListAsync(cancellationToken);
+            .ToArray();
     }
 
     public async Task<IReadOnlyList<OrderRow>> OrdersAsync(DateTime? fromUtc, DateTime? toUtc, string? status, CancellationToken cancellationToken)

@@ -1,3 +1,5 @@
+using Ecommerce.Http;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Api.Payments;
@@ -9,41 +11,28 @@ namespace Payment.Api.Controllers;
 [Route("api/v1/payments")]
 public sealed class PaymentsController : ControllerBase
 {
+    private readonly IMediator _mediator;
     private readonly PaymentStore _payments;
 
-    public PaymentsController(PaymentStore payments) => _payments = payments;
+    public PaymentsController(IMediator mediator, PaymentStore payments)
+    {
+        _mediator = mediator;
+        _payments = payments;
+    }
 
     [HttpPost]
-    public IActionResult Charge(ChargeRequest request)
+    public async Task<IActionResult> Charge(ChargePaymentCommand command, CancellationToken cancellationToken)
     {
-        var receipt = _payments.Charge(request);
-        return Ok(receipt);
+        var result = await _mediator.Send(command, cancellationToken);
+        return result.Created
+            ? CreatedAtAction(nameof(Get), new { id = result.Receipt.PaymentId }, result.Receipt)
+            : Ok(result.Receipt);
     }
 
     [HttpGet("{id:guid}")]
     public IActionResult Get(Guid id)
     {
-        var receipt = _payments.Find(id);
-        return receipt is null ? NotFound() : Ok(receipt);
-    }
-}
-
-public sealed class ProblemMiddleware
-{
-    private readonly RequestDelegate _next;
-
-    public ProblemMiddleware(RequestDelegate next) => _next = next;
-
-    public async Task Invoke(HttpContext context)
-    {
-        try
-        {
-            await _next(context);
-        }
-        catch (PaymentRejectedException ex)
-        {
-            context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            await Results.Problem(title: ex.Message, statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(context);
-        }
+        var receipt = _payments.Find(id) ?? throw ApiException.NotFound("Payment was not found.");
+        return Ok(receipt);
     }
 }

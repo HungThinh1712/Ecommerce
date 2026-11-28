@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Ecommerce.Http;
 using Ordering.Api.Controllers;
+using Ordering.Api.Orders;
 using Ordering.Application;
 using Ordering.Infrastructure;
 using Ordering.Infrastructure.Persistence;
@@ -13,12 +15,14 @@ var builder = WebApplication.CreateBuilder(args);
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 builder.Host.UseSerilog();
 ValidateSecurity(builder);
+builder.Services.AddSingleton<IApiProblemTranslator, OrderingProblemTranslator>();
 builder.Services.AddOrderingApplication();
 builder.Services.AddOrderingInfrastructure(builder.Configuration);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         var jwt = builder.Configuration.GetSection("Jwt");
+        options.MapInboundClaims = false;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -60,7 +64,8 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddHealthChecks().AddCheck<MongoHealthCheck>("mongodb");
 
 var app = builder.Build();
-app.UseMiddleware<ProblemMiddleware>();
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<ApiProblemMiddleware>();
 if (app.Environment.IsDevelopment())
     app.UseSwagger().UseSwaggerUI();
 app.UseAuthentication();

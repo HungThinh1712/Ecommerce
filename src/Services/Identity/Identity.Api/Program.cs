@@ -1,4 +1,5 @@
 using System.Text;
+using Ecommerce.Http;
 using Identity.Api.Controllers;
 using Identity.Api.Security;
 using Identity.Application;
@@ -15,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 builder.Host.UseSerilog();
 ValidateSecurity(builder);
+builder.Services.AddSingleton<IApiProblemTranslator, IdentityProblemTranslator>();
 builder.Services.AddIdentityApplication();
 builder.Services.AddIdentityInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
@@ -25,6 +27,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         var jwt = builder.Configuration.GetSection("Jwt");
+        options.MapInboundClaims = false;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -74,7 +77,8 @@ if (app.Configuration.GetValue("Database:ApplyMigrations", false))
     await IdentitySeeder.SeedAsync(scope.ServiceProvider);
 }
 
-app.UseMiddleware<ProblemMiddleware>();
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<ApiProblemMiddleware>();
 if (app.Environment.IsDevelopment())
     app.UseSwagger().UseSwaggerUI();
 app.UseAuthentication();

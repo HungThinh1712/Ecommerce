@@ -7,13 +7,6 @@ using MySqlConnector;
 
 namespace Catalog.Infrastructure.Exceptions;
 
-public sealed record TranslatedException(int Status, string Title, string Code, IReadOnlyDictionary<string, string[]>? Errors);
-
-public interface IExceptionTranslator
-{
-    TranslatedException? Translate(Exception exception);
-}
-
 public sealed class ExceptionTranslator : IExceptionTranslator
 {
     private readonly ILogger<ExceptionTranslator> _logger;
@@ -22,6 +15,9 @@ public sealed class ExceptionTranslator : IExceptionTranslator
 
     public TranslatedException? Translate(Exception exception)
     {
+        if (exception is Catalog.Application.Common.CommitAndThrowException commit)
+            return Translate(commit.Failure);
+
         switch (exception)
         {
             case AppException app:

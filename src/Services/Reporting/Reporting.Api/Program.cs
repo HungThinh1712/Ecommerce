@@ -4,22 +4,27 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Ecommerce.Http;
 using Reporting.Api.Controllers;
 using Reporting.Application;
 using Reporting.Infrastructure;
 using Reporting.Infrastructure.Persistence;
 using Serilog;
 
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 builder.Host.UseSerilog();
 ValidateSecurity(builder);
+builder.Services.AddSingleton<IApiProblemTranslator, EmptyApiProblemTranslator>();
 builder.Services.AddReportingApplication();
 builder.Services.AddReportingInfrastructure(builder.Configuration);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         var jwt = builder.Configuration.GetSection("Jwt");
+        options.MapInboundClaims = false;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -69,7 +74,8 @@ if (app.Configuration.GetValue("Database:ApplyMigrations", false))
     await db.Database.MigrateAsync();
 }
 
-app.UseMiddleware<ProblemMiddleware>();
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<ApiProblemMiddleware>();
 if (app.Environment.IsDevelopment())
     app.UseSwagger().UseSwaggerUI();
 app.UseAuthentication();

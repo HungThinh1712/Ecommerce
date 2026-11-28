@@ -2,6 +2,9 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Ecommerce.Http;
+using FluentValidation;
+using MediatR;
 using Payment.Api.Controllers;
 using Payment.Api.Payments;
 using Serilog;
@@ -11,10 +14,15 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 builder.Host.UseSerilog();
 ValidateSecurity(builder);
 builder.Services.AddSingleton<PaymentStore>();
+builder.Services.AddSingleton<IApiProblemTranslator, EmptyApiProblemTranslator>();
+builder.Services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(typeof(Program).Assembly));
+builder.Services.AddValidatorsFromAssemblyContaining<ChargePaymentCommandValidator>();
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         var jwt = builder.Configuration.GetSection("Jwt");
+        options.MapInboundClaims = false;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -56,7 +64,8 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
-app.UseMiddleware<ProblemMiddleware>();
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<ApiProblemMiddleware>();
 if (app.Environment.IsDevelopment())
     app.UseSwagger().UseSwaggerUI();
 app.UseAuthentication();

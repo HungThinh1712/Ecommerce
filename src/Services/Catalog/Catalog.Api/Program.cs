@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Catalog.Api.Middleware;
+using Ecommerce.Http;
 using Catalog.Api.Security;
 using Catalog.Application;
 using Catalog.Application.Abstractions;
@@ -24,6 +25,7 @@ Log.Logger = new LoggerConfiguration()
 builder.Host.UseSerilog();
 ValidateSecurity(builder);
 
+builder.Services.AddSingleton<IApiProblemTranslator, CatalogProblemTranslator>();
 builder.Services.AddCatalogApplication();
 builder.Services.AddCatalogInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
@@ -35,6 +37,7 @@ var jwt = builder.Configuration.GetSection("Jwt");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.MapInboundClaims = false;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -93,7 +96,7 @@ if (app.Configuration.GetValue("Database:ApplyMigrations", false))
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging();
-app.UseMiddleware<ProblemDetailsMiddleware>();
+app.UseMiddleware<ApiProblemMiddleware>();
 if (app.Environment.IsDevelopment())
     app.UseSwagger().UseSwaggerUI();
 else

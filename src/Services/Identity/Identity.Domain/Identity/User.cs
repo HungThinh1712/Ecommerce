@@ -95,14 +95,3 @@ public sealed class User : AggregateRoot
         return trimmed;
     }
 }
-
-public sealed class AssignedRole
-{
-    private AssignedRole()
-    {
-    }
-
-    public AssignedRole(UserRole role) => Role = role;
-
-    public UserRole Role { get; private set; }
-}
