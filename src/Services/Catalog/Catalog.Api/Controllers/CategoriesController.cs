@@ -1,7 +1,7 @@
 using Catalog.Api.Contracts;
 using Catalog.Application.Catalog.Categories;
 using Catalog.Application.Common;
-using Catalog.Domain.Security;
+using Catalog.Domain.Constants;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

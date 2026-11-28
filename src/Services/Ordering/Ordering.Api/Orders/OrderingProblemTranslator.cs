@@ -2,6 +2,7 @@ using Ecommerce.Http;
 using Ordering.Application.Abstractions;
 using Ordering.Application.Orders;
 using Ordering.Domain.Orders;
+using Ordering.Domain.Constants;
 
 namespace Ordering.Api.Orders;
 

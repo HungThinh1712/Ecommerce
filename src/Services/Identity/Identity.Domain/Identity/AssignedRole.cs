@@ -1,6 +1,6 @@
 using Identity.Domain.Common;
 using Identity.Domain.Enums;
-using Identity.Domain.Security;
+using Identity.Domain.Constants;
 using Identity.Domain.ValueObjects;
 
 namespace Identity.Domain.Identity;

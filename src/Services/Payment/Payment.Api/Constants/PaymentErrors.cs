@@ -1,4 +1,4 @@
-namespace Payment.Api.Payments;
+namespace Payment.Api.Constants;
 
 public static class PaymentErrors
 {

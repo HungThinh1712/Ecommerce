@@ -1,6 +1,6 @@
 using Identity.Domain.Enums;
 
-namespace Identity.Domain.Security;
+namespace Identity.Domain.Constants;
 
 public static class Permissions
 {

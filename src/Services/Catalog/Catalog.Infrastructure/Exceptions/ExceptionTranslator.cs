@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
+using Catalog.Domain.Constants;
 
 namespace Catalog.Infrastructure.Exceptions;
 

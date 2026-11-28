@@ -3,6 +3,7 @@ using Catalog.Application.Common;
 using Catalog.Domain.Catalog;
 using Catalog.Domain.Common;
 using Catalog.Domain.ValueObjects;
+using Catalog.Domain.Constants;
 
 namespace Catalog.Application.Catalog;
 

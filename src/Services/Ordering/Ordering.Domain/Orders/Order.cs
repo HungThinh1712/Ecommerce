@@ -1,3 +1,5 @@
+using Ordering.Domain.Constants;
+
 namespace Ordering.Domain.Orders;
 
 public sealed class Order

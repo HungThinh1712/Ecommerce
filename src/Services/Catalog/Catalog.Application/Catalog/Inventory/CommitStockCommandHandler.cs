@@ -7,6 +7,7 @@ using Catalog.Domain.Enums;
 using EventBus.Messages.Events;
 using FluentValidation;
 using MediatR;
+using Catalog.Domain.Constants;
 
 namespace Catalog.Application.Catalog.Inventory;
 

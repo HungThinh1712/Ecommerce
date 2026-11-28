@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Identity.Domain.Common;
+using Identity.Domain.Constants;
 
 namespace Identity.Domain.Identity;
 

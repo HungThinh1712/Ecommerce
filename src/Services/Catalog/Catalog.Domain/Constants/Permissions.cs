@@ -1,4 +1,4 @@
-namespace Catalog.Domain.Security;
+namespace Catalog.Domain.Constants;
 
 public static class Permissions
 {

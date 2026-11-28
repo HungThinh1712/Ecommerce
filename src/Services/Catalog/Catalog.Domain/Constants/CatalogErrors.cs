@@ -1,4 +1,4 @@
-namespace Catalog.Domain.Common;
+namespace Catalog.Domain.Constants;
 
 public static class CatalogErrors
 {

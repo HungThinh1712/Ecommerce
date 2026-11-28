@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Catalog.Domain.Common;
+using Catalog.Domain.Constants;
 
 namespace Catalog.Domain.ValueObjects;
 

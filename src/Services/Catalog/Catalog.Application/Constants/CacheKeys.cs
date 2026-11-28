@@ -1,4 +1,4 @@
-namespace Catalog.Application.Abstractions;
+namespace Catalog.Application.Constants;
 
 public static class CacheKeys
 {

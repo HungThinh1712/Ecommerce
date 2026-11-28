@@ -6,7 +6,7 @@ using Catalog.Api.Security;
 using Catalog.Application;
 using Catalog.Application.Abstractions;
 using Catalog.Domain.Common;
-using Catalog.Domain.Security;
+using Catalog.Domain.Constants;
 using Catalog.Infrastructure;
 using Catalog.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;

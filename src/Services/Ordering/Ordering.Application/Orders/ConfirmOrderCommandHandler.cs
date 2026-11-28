@@ -3,6 +3,7 @@ using FluentValidation;
 using MediatR;
 using Ordering.Application.Abstractions;
 using Ordering.Domain.Orders;
+using Ordering.Domain.Constants;
 
 namespace Ordering.Application.Orders;
 

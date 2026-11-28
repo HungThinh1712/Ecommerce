@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using Identity.Domain.Common;
+using Identity.Domain.Constants;
 
 namespace Identity.Domain.ValueObjects;
 

@@ -1,5 +1,6 @@
 using Catalog.Domain.Common;
 using Catalog.Domain.Enums;
+using Catalog.Domain.Constants;
 
 namespace Catalog.Domain.Attributes;
 

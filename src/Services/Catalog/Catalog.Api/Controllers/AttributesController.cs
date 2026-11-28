@@ -6,7 +6,7 @@ using Catalog.Application.Catalog.Inventory;
 using Catalog.Application.Catalog.Products;
 using Catalog.Application.Common;
 using Catalog.Domain.Enums;
-using Catalog.Domain.Security;
+using Catalog.Domain.Constants;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

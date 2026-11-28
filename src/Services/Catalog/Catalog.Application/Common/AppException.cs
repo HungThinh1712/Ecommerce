@@ -1,4 +1,5 @@
 using Catalog.Domain.Common;
+using Catalog.Domain.Constants;
 
 namespace Catalog.Application.Common;
 

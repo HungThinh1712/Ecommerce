@@ -5,6 +5,7 @@ using Catalog.Application.Common;
 using Catalog.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
+using Catalog.Application.Constants;
 
 namespace Catalog.Infrastructure.Caching;
 

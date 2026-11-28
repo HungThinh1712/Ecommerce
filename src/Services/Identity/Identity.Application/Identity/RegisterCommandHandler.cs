@@ -7,6 +7,7 @@ using Identity.Domain.Identity;
 using Identity.Domain.ValueObjects;
 using FluentValidation;
 using MediatR;
+using Identity.Domain.Constants;
 
 namespace Identity.Application.Identity;
 

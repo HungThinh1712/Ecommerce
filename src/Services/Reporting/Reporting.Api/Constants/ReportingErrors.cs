@@ -1,4 +1,4 @@
-namespace Reporting.Api.Reports;
+namespace Reporting.Api.Constants;
 
 public static class ReportingErrors
 {

@@ -1,4 +1,5 @@
 using Identity.Domain.Common;
+using Identity.Domain.Constants;
 
 namespace Identity.Application.Common;
 

@@ -8,6 +8,7 @@ using MediatR;
 using Payment.Api.Controllers;
 using Payment.Api.Payments;
 using Serilog;
+using Payment.Api.Constants;
 
 var builder = WebApplication.CreateBuilder(args);
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();

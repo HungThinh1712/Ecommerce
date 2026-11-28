@@ -6,6 +6,7 @@ using Catalog.Domain.Common;
 using Catalog.Domain.Enums;
 using FluentValidation;
 using MediatR;
+using Catalog.Domain.Constants;
 
 namespace Catalog.Application.Catalog.Attributes;
 

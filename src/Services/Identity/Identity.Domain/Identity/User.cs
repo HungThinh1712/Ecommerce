@@ -1,6 +1,6 @@
 using Identity.Domain.Common;
 using Identity.Domain.Enums;
-using Identity.Domain.Security;
+using Identity.Domain.Constants;
 using Identity.Domain.ValueObjects;
 
 namespace Identity.Domain.Identity;
@@ -81,7 +81,7 @@ public sealed class User : AggregateRoot
         UpdatedAt = utcNow;
     }
 
-    public IReadOnlyCollection<string> Permissions() => Security.Permissions.For(GetRoles());
+    public IReadOnlyCollection<string> Permissions() => Constants.Permissions.For(GetRoles());
 
     private static string RequireDisplayName(string displayName)
     {

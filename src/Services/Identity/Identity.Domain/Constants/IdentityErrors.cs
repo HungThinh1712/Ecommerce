@@ -1,4 +1,4 @@
-namespace Identity.Domain.Common;
+namespace Identity.Domain.Constants;
 
 public static class IdentityErrors
 {
