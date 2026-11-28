@@ -2,7 +2,7 @@
 
 This repository is the first service of a jewelry retail platform. It follows the layout of [MyFirstMicroservice](https://github.com/HungThinh1712/MyFirstMicroservice/tree/main/src): shared contracts live in `src/BuildingBlocks`, and each service lives under `src/Services`. The assessment's Product Service is implemented here as **Catalog**, the same boundary as that reference, but with Clean Architecture, DDD, and CQRS the way the reference Ordering service is split.
 
-Ordering owns MongoDB and calls Catalog over HTTP. Reporting owns PostgreSQL and builds its read models from events. No service reads another service's database.
+Identity owns accounts and tokens in MySQL. Catalog owns products and stock in MySQL. Ordering owns MongoDB and calls Catalog over HTTP. Reporting owns PostgreSQL and builds its read models from events. No service reads another service's database.
 
 ## Architecture
 
@@ -43,6 +43,12 @@ Zero rows means **409** insufficient stock. The reservation id is idempotent, so
 
 Across services there is no distributed transaction. Catalog commits, then publishes. Ordering and Reporting will be eventually consistent and must ignore duplicate deliveries by `eventId`.
 
+## Identity
+
+Identity owns users, roles, password hashes, and refresh tokens. Catalog, Ordering, and Reporting only validate the access tokens it issues. The issuer is `ecommerce-identity` and the audience is `ecommerce-clients`.
+
+`POST /api/v1/auth/register`, `/login`, `/refresh-token`, `/revoke-token`, and `/logout` live on Identity. `GET /api/v1/auth/me` returns the signed-in account.
+
 ### Authentication
 
 Access tokens last 15 minutes and carry `sub`, `email`, `role`, and `permission`. Refresh tokens are 64 random bytes from `RandomNumberGenerator`. Only the SHA-256 hash is stored.
@@ -70,11 +76,11 @@ Roles: Admin, ProductManager, InventoryManager, Viewer, Customer. Policies are t
 
 Ordering is the checkout service. It stores orders in MongoDB and never reads the Catalog database.
 
-`POST /api/v1/orders` requires a Catalog access token. The customer id is the token `sub` claim. Each line is reserved through Catalog. The unit price on the order is the price Catalog returns from that reservation, not a price from the local projection or the request. If a later line cannot be reserved, earlier reservations are released and the order is stored as Failed.
+`POST /api/v1/orders` requires an Identity access token. The customer id is the token `sub` claim. Each line is reserved through Catalog. The unit price on the order is the price Catalog returns from that reservation, not a price from the local projection or the request. If a later line cannot be reserved, earlier reservations are released and the order is stored as Failed.
 
 `POST /api/v1/orders/{id}/confirm` is limited to Admin and InventoryManager and commits the reserved stock. `POST /api/v1/orders/{id}/cancel` releases it and is limited to the owning customer or catalog staff. Confirm and cancel check the order status before calling Catalog, and they are safe to retry because Catalog treats a repeated reservation id as the same operation. A failed checkout can still be cancelled so a reservation that survived the first compensation can be released.
 
-Ordering signs in to Catalog with the configured service account (`Catalog:ServiceEmail`), which needs `Inventory.Update`. In Development that is the seeded admin. It also consumes `ProductCreated`, `ProductUpdated`, `ProductDeleted`, `ProductPriceChanged`, and `InventoryUpdated` into its own projection. The projection can reject a variant that is already known to be inactive, and it ignores an older aggregate version. Duplicate deliveries are ignored by event id. Failed messages go to `ordering.catalog.dlq`.
+Ordering signs in to Identity with the configured service account (`Catalog:ServiceEmail`), which needs `Inventory.Update`. In Development that is the seeded admin. It also consumes `ProductCreated`, `ProductUpdated`, `ProductDeleted`, `ProductPriceChanged`, and `InventoryUpdated` into its own projection. The projection can reject a variant that is already known to be inactive, and it ignores an older aggregate version. Duplicate deliveries are ignored by event id. Failed messages go to `ordering.catalog.dlq`.
 
 Placed, confirmed, and cancelled orders are published to the `ecommerce.ordering` exchange after the Mongo document is saved. A dispatcher retries anything still marked unpublished. MongoDB here is a single node, so the order document itself carries the unpublished event instead of a second-collection transaction.
 
@@ -82,9 +88,22 @@ Placed, confirmed, and cancelled orders are published to the `ecommerce.ordering
 
 Reporting is a read model. It subscribes to Catalog and Ordering events and stores them in PostgreSQL. It does not call the other services and it does not write their databases.
 
-`GET /api/v1/reports/sales` totals confirmed orders by currency for a UTC window. `GET /api/v1/reports/inventory` lists current variant stock. `GET /api/v1/reports/orders` lists the latest orders. All three require a Catalog token whose role is Admin, ProductManager, InventoryManager, or Viewer.
+`GET /api/v1/reports/sales` totals confirmed orders by currency for a UTC window. `GET /api/v1/reports/inventory` lists current variant stock. `GET /api/v1/reports/orders` lists the latest orders. All three require an Identity token whose role is Admin, ProductManager, InventoryManager, or Viewer.
 
 An older aggregate version is ignored. A newer inventory update is kept when an older product snapshot arrives later. A confirm that arrives before the placed event stays confirmed, and the placed event fills the missing lines. Duplicate deliveries are ignored by event id. Failed messages go to `reporting.catalog.dlq` and `reporting.ordering.dlq`.
+
+## API gateway
+
+Clients call one address. The gateway forwards the path and the `Authorization` header. Each service still checks the Identity token.
+
+| Path | Service |
+| --- | --- |
+| `/api/v1/auth` | Identity |
+| `/api/v1/products`, `/categories`, `/attributes`, `/inventory` | Catalog |
+| `/api/v1/orders` | Ordering |
+| `/api/v1/reports` | Reporting |
+
+Local gateway: http://localhost:8000. Example: `POST http://localhost:8000/api/v1/auth/login`.
 
 ## Run
 
@@ -94,18 +113,14 @@ Development-only credentials live in `appsettings.Development.json` and `docker-
 docker compose up --build
 ```
 
+- API gateway: http://localhost:8000
 - Catalog API: http://localhost:8080/swagger
 - Ordering API: http://localhost:8081/swagger
 - Reporting API: http://localhost:8082/swagger
-- Health: http://localhost:8080/health, http://localhost:8081/health, and http://localhost:8082/health
+- Identity API: http://localhost:8083/swagger
+- Health: http://localhost:8080/health, http://localhost:8081/health, http://localhost:8082/health, and http://localhost:8083/health
 - RabbitMQ management: http://localhost:15672 (guest / guest)
 - Seeded admin: `admin@jewelry.local` / `ChangeMe!Admin1`
-
-Apply schema and run tests without the API:
-
-```bash
-dotnet test src/ECommerce.slnx
-```
 
 The API applies EF Core migrations on startup when `Database:ApplyMigrations` is true.
 
@@ -126,4 +141,4 @@ The response price is read from MySQL in that transaction. Release and commit ar
 
 ## Projects
 
-`src/ECommerce.slnx` contains Catalog, the event contracts, unit tests, and architecture tests. Integration tests that need Testcontainers are the next testing step; unit tests cover status rules, money, the last-unit reservation, refresh rotation, and family revocation on reuse.
+`src/ECommerce.slnx` contains the API gateway, Identity, Catalog, Ordering, Reporting, and the shared event contracts.

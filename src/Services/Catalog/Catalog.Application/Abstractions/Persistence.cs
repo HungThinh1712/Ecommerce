@@ -2,7 +2,6 @@ using Catalog.Application.Catalog;
 using Catalog.Application.Common;
 using Catalog.Domain.Catalog;
 using Catalog.Domain.Enums;
-using Catalog.Domain.Identity;
 using EventBus.Messages.Events;
 
 namespace Catalog.Application.Abstractions;
@@ -39,21 +38,6 @@ public interface IAttributeDefinitionRepository
     Task<bool> CodeExistsAsync(Guid categoryId, string code, Guid? excludingId, CancellationToken cancellationToken);
     Task<bool> IsUsedAsync(Guid definitionId, CancellationToken cancellationToken);
     void Remove(ProductAttributeDefinition definition);
-}
-
-public interface IUserRepository
-{
-    Task AddAsync(User user, CancellationToken cancellationToken);
-    Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
-    Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken);
-}
-
-public interface IRefreshTokenRepository
-{
-    Task AddAsync(RefreshToken token, CancellationToken cancellationToken);
-    Task<RefreshToken?> LockByHashAsync(string tokenHash, CancellationToken cancellationToken);
-    Task<IReadOnlyList<RefreshToken>> LockFamilyAsync(Guid familyId, CancellationToken cancellationToken);
-    Task<IReadOnlyList<RefreshToken>> LockActiveByUserAsync(Guid userId, CancellationToken cancellationToken);
 }
 
 public interface IStockReservationRepository

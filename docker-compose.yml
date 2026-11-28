@@ -64,11 +64,9 @@ services:
       RabbitMq__Host: rabbitmq
       RabbitMq__User: guest
       RabbitMq__Password: guest
+      Jwt__Issuer: ecommerce-identity
       Jwt__SigningKey: DEV_ONLY_catalog_signing_key_change_me_32b
       Database__ApplyMigrations: "true"
-      Seed__Enabled: "true"
-      Seed__AdminEmail: admin@jewelry.local
-      Seed__AdminPassword: ChangeMe!Admin1
     ports:
       - "8080:8080"
     depends_on:
@@ -89,9 +87,10 @@ services:
       ConnectionStrings__OrderingDb: mongodb://orderdb:27017
       Mongo__Database: ordering
       Catalog__BaseUrl: http://catalog.api:8080
+      Catalog__IdentityBaseUrl: http://identity.api:8080
       Catalog__ServiceEmail: admin@jewelry.local
       Catalog__ServicePassword: ChangeMe!Admin1
-      Jwt__Issuer: ecommerce-catalog
+      Jwt__Issuer: ecommerce-identity
       Jwt__Audience: ecommerce-clients
       Jwt__SigningKey: DEV_ONLY_catalog_signing_key_change_me_32b
       RabbitMq__Host: rabbitmq
@@ -104,7 +103,48 @@ services:
         condition: service_healthy
       catalog.api:
         condition: service_started
+      identity.api:
+        condition: service_started
       rabbitmq:
+        condition: service_healthy
+
+  identitydb:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: identity
+      MYSQL_USER: identity
+      MYSQL_PASSWORD: identity_dev_password
+      MYSQL_ROOT_PASSWORD: root_dev_password
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot_dev_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    volumes:
+      - identity-mysql:/var/lib/mysql
+
+  identity.api:
+    build:
+      context: .
+      dockerfile: src/Services/Identity/Identity.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__IdentityDb: Server=identitydb;Port=3306;Database=identity;User=identity;Password=identity_dev_password;
+      Jwt__Issuer: ecommerce-identity
+      Jwt__Audience: ecommerce-clients
+      Jwt__SigningKey: DEV_ONLY_catalog_signing_key_change_me_32b
+      Database__ApplyMigrations: "true"
+      Seed__Enabled: "true"
+      Seed__AdminEmail: admin@jewelry.local
+      Seed__AdminPassword: ChangeMe!Admin1
+    ports:
+      - "8083:8080"
+    depends_on:
+      identitydb:
         condition: service_healthy
 
   reportingdb:
@@ -132,7 +172,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__ReportingDb: Host=reportingdb;Port=5432;Database=reporting;Username=reporting;Password=reporting_dev_password
       Database__ApplyMigrations: "true"
-      Jwt__Issuer: ecommerce-catalog
+      Jwt__Issuer: ecommerce-identity
       Jwt__Audience: ecommerce-clients
       Jwt__SigningKey: DEV_ONLY_catalog_signing_key_change_me_32b
       RabbitMq__Host: rabbitmq
@@ -146,7 +186,31 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  gateway:
+    build:
+      context: .
+      dockerfile: src/Services/ApiGateway/ApiGateway.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ReverseProxy__Clusters__identity__Destinations__primary__Address: http://identity.api:8080
+      ReverseProxy__Clusters__catalog__Destinations__primary__Address: http://catalog.api:8080
+      ReverseProxy__Clusters__ordering__Destinations__primary__Address: http://ordering.api:8080
+      ReverseProxy__Clusters__reporting__Destinations__primary__Address: http://reporting.api:8080
+    ports:
+      - "8000:8080"
+    depends_on:
+      identity.api:
+        condition: service_started
+      catalog.api:
+        condition: service_started
+      ordering.api:
+        condition: service_started
+      reporting.api:
+        condition: service_started
+
 volumes:
   catalog-mysql:
+  identity-mysql:
   ordering-mongo:
   reporting-postgres:

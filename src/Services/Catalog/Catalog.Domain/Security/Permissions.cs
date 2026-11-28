@@ -1,5 +1,3 @@
-using Catalog.Domain.Enums;
-
 namespace Catalog.Domain.Security;
 
 public static class Permissions
@@ -22,27 +20,4 @@ public static class Permissions
         InventoryUpdate,
         CategoryManage
     ];
-
-    public static IReadOnlyCollection<string> For(UserRole role) => role switch
-    {
-        UserRole.Admin => All,
-        UserRole.ProductManager =>
-        [
-            ProductRead,
-            ProductCreate,
-            ProductUpdate,
-            ProductDelete,
-            CategoryManage
-        ],
-        UserRole.InventoryManager => [ProductRead, InventoryRead, InventoryUpdate],
-        UserRole.Viewer => [ProductRead, InventoryRead],
-        UserRole.Customer => [ProductRead],
-        _ => []
-    };
-
-    public static IReadOnlyCollection<string> For(IEnumerable<UserRole> roles) =>
-        roles.SelectMany(For).Distinct(StringComparer.Ordinal).ToArray();
-
-    public static bool CanViewUnpublished(IEnumerable<UserRole> roles) =>
-        roles.Any(role => role is UserRole.Admin or UserRole.ProductManager or UserRole.InventoryManager or UserRole.Viewer);
 }

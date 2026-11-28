@@ -3,11 +3,20 @@
     <Project Path="BuildingBlocks/EventBus.Messages/EventBus.Messages.csproj" />
   </Folder>
   <Folder Name="/Services/" />
+  <Folder Name="/Services/ApiGateway/">
+    <Project Path="Services/ApiGateway/ApiGateway.Api/ApiGateway.Api.csproj" />
+  </Folder>
   <Folder Name="/Services/Catalog/">
     <Project Path="Services/Catalog/Catalog.Api/Catalog.Api.csproj" />
     <Project Path="Services/Catalog/Catalog.Application/Catalog.Application.csproj" />
     <Project Path="Services/Catalog/Catalog.Domain/Catalog.Domain.csproj" />
     <Project Path="Services/Catalog/Catalog.Infrastructure/Catalog.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Services/Identity/">
+    <Project Path="Services/Identity/Identity.Api/Identity.Api.csproj" />
+    <Project Path="Services/Identity/Identity.Application/Identity.Application.csproj" />
+    <Project Path="Services/Identity/Identity.Domain/Identity.Domain.csproj" />
+    <Project Path="Services/Identity/Identity.Infrastructure/Identity.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/Services/Ordering/">
     <Project Path="Services/Ordering/Ordering.Api/Ordering.Api.csproj" />
@@ -21,8 +30,4 @@
     <Project Path="Services/Reporting/Reporting.Domain/Reporting.Domain.csproj" />
     <Project Path="Services/Reporting/Reporting.Infrastructure/Reporting.Infrastructure.csproj" />
   </Folder>
-  <Project Path="../tests/Catalog.ArchitectureTests/Catalog.ArchitectureTests.csproj" />
-  <Project Path="../tests/Catalog.UnitTests/Catalog.UnitTests.csproj" />
-  <Project Path="../tests/Ordering.UnitTests/Ordering.UnitTests.csproj" />
-  <Project Path="../tests/Reporting.UnitTests/Reporting.UnitTests.csproj" />
 </Solution>

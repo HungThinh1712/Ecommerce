@@ -1,7 +1,6 @@
 using System.Data;
 using Catalog.Application.Abstractions;
 using Catalog.Domain.Catalog;
-using Catalog.Domain.Identity;
 using Catalog.Domain.ValueObjects;
 using Catalog.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -79,53 +78,6 @@ public sealed class AttributeDefinitionRepository : IAttributeDefinitionReposito
         _db.ProductAttributeValues.AnyAsync(value => value.DefinitionId == definitionId, cancellationToken);
 
     public void Remove(ProductAttributeDefinition definition) => _db.ProductAttributeDefinitions.Remove(definition);
-}
-
-public sealed class UserRepository : IUserRepository
-{
-    private readonly CatalogDbContext _db;
-
-    public UserRepository(CatalogDbContext db) => _db = db;
-
-    public Task AddAsync(User user, CancellationToken cancellationToken) =>
-        _db.Users.AddAsync(user, cancellationToken).AsTask();
-
-    public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
-        _db.Users.Include(user => user.RoleAssignments).FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
-
-    public Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken)
-    {
-        var address = new EmailAddress(email);
-        return _db.Users.Include(user => user.RoleAssignments).FirstOrDefaultAsync(user => user.Email == address, cancellationToken);
-    }
-}
-
-public sealed class RefreshTokenRepository : IRefreshTokenRepository
-{
-    private readonly CatalogDbContext _db;
-
-    public RefreshTokenRepository(CatalogDbContext db) => _db = db;
-
-    public Task AddAsync(RefreshToken token, CancellationToken cancellationToken) =>
-        _db.RefreshTokens.AddAsync(token, cancellationToken).AsTask();
-
-    public async Task<RefreshToken?> LockByHashAsync(string tokenHash, CancellationToken cancellationToken)
-    {
-        await MySqlRowLock.AcquireAsync(_db, "SELECT Id FROM RefreshTokens WHERE TokenHash = @p0 FOR UPDATE", cancellationToken, tokenHash);
-        return await _db.RefreshTokens.FirstOrDefaultAsync(token => token.TokenHash == tokenHash, cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<RefreshToken>> LockFamilyAsync(Guid familyId, CancellationToken cancellationToken)
-    {
-        await MySqlRowLock.AcquireAsync(_db, "SELECT Id FROM RefreshTokens WHERE FamilyId = @p0 FOR UPDATE", cancellationToken, familyId);
-        return await _db.RefreshTokens.Where(token => token.FamilyId == familyId).ToListAsync(cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<RefreshToken>> LockActiveByUserAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        await MySqlRowLock.AcquireAsync(_db, "SELECT Id FROM RefreshTokens WHERE UserId = @p0 AND RevokedAt IS NULL FOR UPDATE", cancellationToken, userId);
-        return await _db.RefreshTokens.Where(token => token.UserId == userId && token.RevokedAt == null).ToListAsync(cancellationToken);
-    }
 }
 
 public sealed class StockReservationRepository : IStockReservationRepository

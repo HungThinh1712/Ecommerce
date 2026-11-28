@@ -11,6 +11,7 @@ public sealed class CatalogOptions
 {
     public const string Section = "Catalog";
     public string BaseUrl { get; set; } = "http://localhost:8080";
+    public string IdentityBaseUrl { get; set; } = "http://localhost:8083";
     public string ServiceEmail { get; set; } = "";
     public string ServicePassword { get; set; } = "";
 }
@@ -78,7 +79,7 @@ public sealed class CatalogCheckoutClient : ICatalogCheckout
             if (_token is not null && _tokenExpiresAt > DateTime.UtcNow.AddMinutes(1))
                 return _token;
 
-            using var response = await _http.PostAsJsonAsync("api/v1/auth/login", new { email = _options.ServiceEmail, password = _options.ServicePassword }, JsonOptions, cancellationToken);
+            using var response = await _http.PostAsJsonAsync(new Uri(new Uri(_options.IdentityBaseUrl.TrimEnd('/') + "/"), "api/v1/auth/login"), new { email = _options.ServiceEmail, password = _options.ServicePassword }, JsonOptions, cancellationToken);
             if (!response.IsSuccessStatusCode)
                 throw new CatalogRejectedException((int)response.StatusCode, "Catalog service login failed.");
 

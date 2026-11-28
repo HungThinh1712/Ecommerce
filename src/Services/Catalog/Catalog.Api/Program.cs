@@ -6,7 +6,6 @@ using Catalog.Application;
 using Catalog.Application.Abstractions;
 using Catalog.Domain.Security;
 using Catalog.Infrastructure;
-using Catalog.Infrastructure.Identity;
 using Catalog.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -29,12 +28,10 @@ builder.Services.AddCatalogApplication();
 builder.Services.AddCatalogInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
-builder.Services.AddScoped<IClientInfo, HttpClientInfo>();
-builder.Services.AddSingleton<IJwtTokenFactory, JwtTokenFactory>();
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-var jwt = builder.Configuration.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
+var jwt = builder.Configuration.GetSection("Jwt");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -45,9 +42,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = true,
             ValidateIssuerSigningKey = true,
             ValidateLifetime = true,
-            ValidIssuer = jwt.Issuer,
-            ValidAudience = jwt.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+            ValidIssuer = jwt["Issuer"],
+            ValidAudience = jwt["Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["SigningKey"]!)),
             ClockSkew = TimeSpan.FromSeconds(15),
             RoleClaimType = "role",
             NameClaimType = "sub"
@@ -92,7 +89,6 @@ if (app.Configuration.GetValue("Database:ApplyMigrations", false))
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
     await db.Database.MigrateAsync();
-    await CatalogSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -117,9 +113,6 @@ static void ValidateSecurity(WebApplicationBuilder builder)
 
     if (!builder.Environment.IsDevelopment() && key.Contains("DEV_ONLY", StringComparison.Ordinal))
         throw new InvalidOperationException("Replace the development JWT signing key outside Development.");
-
-    if (!builder.Environment.IsDevelopment() && builder.Configuration.GetValue("Seed:Enabled", false))
-        throw new InvalidOperationException("Seed:Enabled cannot be true outside Development.");
 }
 
 public partial class Program;

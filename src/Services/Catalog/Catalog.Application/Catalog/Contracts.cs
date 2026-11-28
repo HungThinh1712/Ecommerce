@@ -58,16 +58,3 @@ public sealed record VariantInput(string Sku, string Name, decimal Price, string
 public sealed record ImageInput(string Url, string? AltText, int SortOrder, bool IsPrimary);
 
 public sealed record AttributeInput(Guid DefinitionId, string Value, string? Metadata);
-
-public sealed record TokenPairResponse(
-    string AccessToken,
-    DateTime AccessTokenExpiresAt,
-    string RefreshToken,
-    DateTime RefreshTokenExpiresAt);
-
-public sealed record CurrentUserResponse(
-    Guid Id,
-    string Email,
-    string DisplayName,
-    IReadOnlyCollection<string> Roles,
-    IReadOnlyCollection<string> Permissions);

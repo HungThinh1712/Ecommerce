@@ -1,5 +1,4 @@
 using Catalog.Domain.Catalog;
-using Catalog.Domain.Identity;
 using Catalog.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,8 +18,6 @@ public sealed class CatalogDbContext : DbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<ProductAttributeDefinition> ProductAttributeDefinitions => Set<ProductAttributeDefinition>();
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
-    public DbSet<User> Users => Set<User>();
-    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
