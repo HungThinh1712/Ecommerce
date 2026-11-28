@@ -2,6 +2,7 @@ using MongoDB.Driver;
 using Ordering.Application.Abstractions;
 using Ordering.Infrastructure.Catalog;
 using Ordering.Infrastructure.Messaging;
+using Ordering.Infrastructure.Payment;
 using Ordering.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,8 @@ public static class DependencyInjection
 
         services.Configure<CatalogOptions>(configuration.GetSection(CatalogOptions.Section));
         services.AddHttpClient<ICatalogCheckout, CatalogCheckoutClient>();
+        services.Configure<PaymentOptions>(configuration.GetSection(PaymentOptions.Section));
+        services.AddHttpClient<IPaymentClient, PaymentClient>();
 
         services.Configure<RabbitOptions>(configuration.GetSection(RabbitOptions.Section));
         services.AddSingleton<IOrderEventPublisher, RabbitOrderEventPublisher>();

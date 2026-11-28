@@ -96,6 +96,7 @@ services:
       RabbitMq__Host: rabbitmq
       RabbitMq__User: guest
       RabbitMq__Password: guest
+      Payment__BaseUrl: http://payment.api:8080
     ports:
       - "8081:8080"
     depends_on:
@@ -105,8 +106,23 @@ services:
         condition: service_started
       identity.api:
         condition: service_started
+      payment.api:
+        condition: service_started
       rabbitmq:
         condition: service_healthy
+
+  payment.api:
+    build:
+      context: .
+      dockerfile: src/Services/Payment/Payment.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Jwt__Issuer: ecommerce-identity
+      Jwt__Audience: ecommerce-clients
+      Jwt__SigningKey: DEV_ONLY_catalog_signing_key_change_me_32b
+    ports:
+      - "8084:8080"
 
   identitydb:
     image: mysql:8.4
@@ -197,6 +213,7 @@ services:
       ReverseProxy__Clusters__catalog__Destinations__primary__Address: http://catalog.api:8080
       ReverseProxy__Clusters__ordering__Destinations__primary__Address: http://ordering.api:8080
       ReverseProxy__Clusters__reporting__Destinations__primary__Address: http://reporting.api:8080
+      ReverseProxy__Clusters__payment__Destinations__primary__Address: http://payment.api:8080
     ports:
       - "8000:8080"
     depends_on:
@@ -207,6 +224,8 @@ services:
       ordering.api:
         condition: service_started
       reporting.api:
+        condition: service_started
+      payment.api:
         condition: service_started
 
 volumes:

@@ -19,6 +19,13 @@ public interface ICatalogCheckout
     Task CommitAsync(Guid reservationId, CancellationToken cancellationToken);
 }
 
+public interface IPaymentClient
+{
+    Task<AcceptedPayment> ChargeAsync(Guid orderId, decimal amount, string currency, CancellationToken cancellationToken);
+}
+
+public sealed record AcceptedPayment(Guid PaymentId, string Status);
+
 public interface ICatalogProjection
 {
     Task ApplyProductAsync(Guid productId, string name, string status, long version, IReadOnlyList<ProjectedVariant> variants, CancellationToken cancellationToken);

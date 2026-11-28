@@ -24,6 +24,9 @@
     <Project Path="Services/Ordering/Ordering.Domain/Ordering.Domain.csproj" />
     <Project Path="Services/Ordering/Ordering.Infrastructure/Ordering.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Services/Payment/">
+    <Project Path="Services/Payment/Payment.Api/Payment.Api.csproj" />
+  </Folder>
   <Folder Name="/Services/Reporting/">
     <Project Path="Services/Reporting/Reporting.Api/Reporting.Api.csproj" />
     <Project Path="Services/Reporting/Reporting.Application/Reporting.Application.csproj" />

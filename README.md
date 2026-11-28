@@ -78,7 +78,7 @@ Ordering is the checkout service. It stores orders in MongoDB and never reads th
 
 `POST /api/v1/orders` requires an Identity access token. The customer id is the token `sub` claim. Each line is reserved through Catalog. The unit price on the order is the price Catalog returns from that reservation, not a price from the local projection or the request. If a later line cannot be reserved, earlier reservations are released and the order is stored as Failed.
 
-`POST /api/v1/orders/{id}/confirm` is limited to Admin and InventoryManager and commits the reserved stock. `POST /api/v1/orders/{id}/cancel` releases it and is limited to the owning customer or catalog staff. Confirm and cancel check the order status before calling Catalog, and they are safe to retry because Catalog treats a repeated reservation id as the same operation. A failed checkout can still be cancelled so a reservation that survived the first compensation can be released.
+`POST /api/v1/orders/{id}/confirm` is limited to Admin and InventoryManager. It charges the order through Payment, which is a placeholder that always succeeds, and then commits the reserved stock. `POST /api/v1/orders/{id}/cancel` releases it and is limited to the owning customer or catalog staff. Confirm and cancel check the order status before calling Catalog, and they are safe to retry because Catalog treats a repeated reservation id as the same operation. A failed checkout can still be cancelled so a reservation that survived the first compensation can be released.
 
 Ordering signs in to Identity with the configured service account (`Catalog:ServiceEmail`), which needs `Inventory.Update`. In Development that is the seeded admin. It also consumes `ProductCreated`, `ProductUpdated`, `ProductDeleted`, `ProductPriceChanged`, and `InventoryUpdated` into its own projection. The projection can reject a variant that is already known to be inactive, and it ignores an older aggregate version. Duplicate deliveries are ignored by event id. Failed messages go to `ordering.catalog.dlq`.
 
@@ -102,6 +102,7 @@ Clients call one address. The gateway forwards the path and the `Authorization` 
 | `/api/v1/products`, `/categories`, `/attributes`, `/inventory` | Catalog |
 | `/api/v1/orders` | Ordering |
 | `/api/v1/reports` | Reporting |
+| `/api/v1/payments` | Payment |
 
 Local gateway: http://localhost:8000. Example: `POST http://localhost:8000/api/v1/auth/login`.
 
@@ -118,7 +119,8 @@ docker compose up --build
 - Ordering API: http://localhost:8081/swagger
 - Reporting API: http://localhost:8082/swagger
 - Identity API: http://localhost:8083/swagger
-- Health: http://localhost:8080/health, http://localhost:8081/health, http://localhost:8082/health, and http://localhost:8083/health
+- Payment API: http://localhost:8084/swagger
+- Health: http://localhost:8080/health, http://localhost:8081/health, http://localhost:8082/health, http://localhost:8083/health, and http://localhost:8084/health
 - RabbitMQ management: http://localhost:15672 (guest / guest)
 - Seeded admin: `admin@jewelry.local` / `ChangeMe!Admin1`
 

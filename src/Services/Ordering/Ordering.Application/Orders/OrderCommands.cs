@@ -155,11 +155,13 @@ public sealed class ConfirmOrderCommandHandler : IRequestHandler<ConfirmOrderCom
 {
     private readonly IOrderRepository _orders;
     private readonly ICatalogCheckout _catalog;
+    private readonly IPaymentClient _payments;
 
-    public ConfirmOrderCommandHandler(IOrderRepository orders, ICatalogCheckout catalog)
+    public ConfirmOrderCommandHandler(IOrderRepository orders, ICatalogCheckout catalog, IPaymentClient payments)
     {
         _orders = orders;
         _catalog = catalog;
+        _payments = payments;
     }
 
     public async Task<OrderDto> Handle(ConfirmOrderCommand command, CancellationToken cancellationToken)
@@ -169,6 +171,8 @@ public sealed class ConfirmOrderCommandHandler : IRequestHandler<ConfirmOrderCom
             return OrderMapper.ToDto(order);
         if (order.Status != OrderStatus.Placed)
             throw new OrderRuleException("order.state", $"Order is {order.Status} and cannot continue this step.");
+
+        await _payments.ChargeAsync(order.Id, order.Total, order.Currency, cancellationToken);
 
         foreach (var line in order.Lines)
             await _catalog.CommitAsync(line.ReservationId, cancellationToken);

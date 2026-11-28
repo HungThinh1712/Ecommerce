@@ -16,6 +16,12 @@ public sealed class CatalogOptions
     public string ServicePassword { get; set; } = "";
 }
 
+public sealed class PaymentOptions
+{
+    public const string Section = "Payment";
+    public string BaseUrl { get; set; } = "http://localhost:8084";
+}
+
 public sealed class CatalogCheckoutClient : ICatalogCheckout
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
