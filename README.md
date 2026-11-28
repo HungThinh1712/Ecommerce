@@ -2,7 +2,7 @@
 
 This repository is the first service of a jewelry retail platform. It follows the layout of [MyFirstMicroservice](https://github.com/HungThinh1712/MyFirstMicroservice/tree/main/src): shared contracts live in `src/BuildingBlocks`, and each service lives under `src/Services`. The assessment's Product Service is implemented here as **Catalog**, the same boundary as that reference, but with Clean Architecture, DDD, and CQRS the way the reference Ordering service is split.
 
-Ordering (MongoDB) and Reporting (PostgreSQL) are separate services and are not in this increment. Catalog never reads or writes their databases.
+Ordering owns MongoDB and calls Catalog over HTTP. Reporting is the remaining service. Neither service reads the other's database.
 
 ## Architecture
 
@@ -66,6 +66,18 @@ Roles: Admin, ProductManager, InventoryManager, Viewer, Customer. Policies are t
 - A variant with reserved stock cannot be removed. A product with reserved stock cannot be deleted.
 - Attributes are definitions on a category plus values on the product. Required definitions must be supplied. Optional JSON metadata is not the source of price or stock.
 
+## Ordering
+
+Ordering is the checkout service. It stores orders in MongoDB and never reads the Catalog database.
+
+`POST /api/v1/orders` requires a Catalog access token. The customer id is the token `sub` claim. Each line is reserved through Catalog. The unit price on the order is the price Catalog returns from that reservation, not a price from the local projection or the request. If a later line cannot be reserved, earlier reservations are released and the order is stored as Failed.
+
+`POST /api/v1/orders/{id}/confirm` is limited to Admin and InventoryManager and commits the reserved stock. `POST /api/v1/orders/{id}/cancel` releases it and is limited to the owning customer or catalog staff. Confirm and cancel check the order status before calling Catalog, and they are safe to retry because Catalog treats a repeated reservation id as the same operation. A failed checkout can still be cancelled so a reservation that survived the first compensation can be released.
+
+Ordering signs in to Catalog with the configured service account (`Catalog:ServiceEmail`), which needs `Inventory.Update`. In Development that is the seeded admin. It also consumes `ProductCreated`, `ProductUpdated`, `ProductDeleted`, `ProductPriceChanged`, and `InventoryUpdated` into its own projection. The projection can reject a variant that is already known to be inactive, and it ignores an older aggregate version. Duplicate deliveries are ignored by event id. Failed messages go to `ordering.catalog.dlq`.
+
+Placed, confirmed, and cancelled orders are published to the `ecommerce.ordering` exchange after the Mongo document is saved. A dispatcher retries anything still marked unpublished. MongoDB here is a single node, so the order document itself carries the unpublished event instead of a second-collection transaction.
+
 ## Run
 
 Development-only credentials live in `appsettings.Development.json` and `docker-compose.yml`. Replace `Jwt:SigningKey` and the seed password before any shared environment. The API refuses to start outside Development when the signing key still contains `DEV_ONLY` or when seeding is enabled.
@@ -75,7 +87,8 @@ docker compose up --build
 ```
 
 - Catalog API: http://localhost:8080/swagger
-- Health: http://localhost:8080/health
+- Ordering API: http://localhost:8081/swagger
+- Health: http://localhost:8080/health and http://localhost:8081/health
 - RabbitMQ management: http://localhost:15672 (guest / guest)
 - Seeded admin: `admin@jewelry.local` / `ChangeMe!Admin1`
 

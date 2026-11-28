@@ -39,6 +39,19 @@ services:
       retries: 20
       start_period: 20s
 
+  orderdb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    volumes:
+      - ordering-mongo:/data/db
+
   catalog.api:
     build:
       context: .
@@ -66,5 +79,34 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  ordering.api:
+    build:
+      context: .
+      dockerfile: src/Services/Ordering/Ordering.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__OrderingDb: mongodb://orderdb:27017
+      Mongo__Database: ordering
+      Catalog__BaseUrl: http://catalog.api:8080
+      Catalog__ServiceEmail: admin@jewelry.local
+      Catalog__ServicePassword: ChangeMe!Admin1
+      Jwt__Issuer: ecommerce-catalog
+      Jwt__Audience: ecommerce-clients
+      Jwt__SigningKey: DEV_ONLY_catalog_signing_key_change_me_32b
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: guest
+      RabbitMq__Password: guest
+    ports:
+      - "8081:8080"
+    depends_on:
+      orderdb:
+        condition: service_healthy
+      catalog.api:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   catalog-mysql:
+  ordering-mongo:

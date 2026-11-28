@@ -9,6 +9,13 @@
     <Project Path="Services/Catalog/Catalog.Domain/Catalog.Domain.csproj" />
     <Project Path="Services/Catalog/Catalog.Infrastructure/Catalog.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Services/Ordering/">
+    <Project Path="Services/Ordering/Ordering.Api/Ordering.Api.csproj" />
+    <Project Path="Services/Ordering/Ordering.Application/Ordering.Application.csproj" />
+    <Project Path="Services/Ordering/Ordering.Domain/Ordering.Domain.csproj" />
+    <Project Path="Services/Ordering/Ordering.Infrastructure/Ordering.Infrastructure.csproj" />
+  </Folder>
   <Project Path="../tests/Catalog.ArchitectureTests/Catalog.ArchitectureTests.csproj" />
   <Project Path="../tests/Catalog.UnitTests/Catalog.UnitTests.csproj" />
+  <Project Path="../tests/Ordering.UnitTests/Ordering.UnitTests.csproj" />
 </Solution>

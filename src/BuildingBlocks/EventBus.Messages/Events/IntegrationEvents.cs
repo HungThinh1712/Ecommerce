@@ -43,6 +43,36 @@ public sealed record InventoryUpdatedIntegrationEvent : IntegrationEvent
     public int ReservedQuantity { get; init; }
 }
 
+public sealed record OrderPlacedIntegrationEvent : IntegrationEvent
+{
+    public Guid CustomerId { get; init; }
+    public decimal Total { get; init; }
+    public string Currency { get; init; } = "";
+    public IReadOnlyList<OrderLineContract> Lines { get; init; } = [];
+}
+
+public sealed record OrderConfirmedIntegrationEvent : IntegrationEvent
+{
+    public Guid CustomerId { get; init; }
+    public decimal Total { get; init; }
+    public string Currency { get; init; } = "";
+}
+
+public sealed record OrderCancelledIntegrationEvent : IntegrationEvent
+{
+    public Guid CustomerId { get; init; }
+    public string Reason { get; init; } = "";
+}
+
+public sealed record OrderLineContract(
+    Guid VariantId,
+    Guid ReservationId,
+    string Sku,
+    string ProductName,
+    decimal UnitPrice,
+    string Currency,
+    int Quantity);
+
 public sealed record ProductVariantContract(
     Guid VariantId,
     string Sku,
