@@ -1,5 +1,3 @@
-# Ecommerce (backend)
-
 This is the backend for a jewelry shop. It is a set of ASP.NET Core services. The storefront calls one gateway, and the gateway sends each path to Identity, Catalog, Ordering, Payment, or Reporting.
 
 Storefront repo: [Ecommerce-Frontend](https://github.com/HungThinh1712/Ecommerce-Frontend).
