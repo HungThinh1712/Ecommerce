@@ -1,8 +1,8 @@
-# Jewelry commerce — Catalog service
+# Jewelry commerce
 
 This repository is the first service of a jewelry retail platform. It follows the layout of [MyFirstMicroservice](https://github.com/HungThinh1712/MyFirstMicroservice/tree/main/src): shared contracts live in `src/BuildingBlocks`, and each service lives under `src/Services`. The assessment's Product Service is implemented here as **Catalog**, the same boundary as that reference, but with Clean Architecture, DDD, and CQRS the way the reference Ordering service is split.
 
-Ordering owns MongoDB and calls Catalog over HTTP. Reporting is the remaining service. Neither service reads the other's database.
+Ordering owns MongoDB and calls Catalog over HTTP. Reporting owns PostgreSQL and builds its read models from events. No service reads another service's database.
 
 ## Architecture
 
@@ -78,6 +78,14 @@ Ordering signs in to Catalog with the configured service account (`Catalog:Servi
 
 Placed, confirmed, and cancelled orders are published to the `ecommerce.ordering` exchange after the Mongo document is saved. A dispatcher retries anything still marked unpublished. MongoDB here is a single node, so the order document itself carries the unpublished event instead of a second-collection transaction.
 
+## Reporting
+
+Reporting is a read model. It subscribes to Catalog and Ordering events and stores them in PostgreSQL. It does not call the other services and it does not write their databases.
+
+`GET /api/v1/reports/sales` totals confirmed orders by currency for a UTC window. `GET /api/v1/reports/inventory` lists current variant stock. `GET /api/v1/reports/orders` lists the latest orders. All three require a Catalog token whose role is Admin, ProductManager, InventoryManager, or Viewer.
+
+An older aggregate version is ignored. A newer inventory update is kept when an older product snapshot arrives later. A confirm that arrives before the placed event stays confirmed, and the placed event fills the missing lines. Duplicate deliveries are ignored by event id. Failed messages go to `reporting.catalog.dlq` and `reporting.ordering.dlq`.
+
 ## Run
 
 Development-only credentials live in `appsettings.Development.json` and `docker-compose.yml`. Replace `Jwt:SigningKey` and the seed password before any shared environment. The API refuses to start outside Development when the signing key still contains `DEV_ONLY` or when seeding is enabled.
@@ -88,7 +96,8 @@ docker compose up --build
 
 - Catalog API: http://localhost:8080/swagger
 - Ordering API: http://localhost:8081/swagger
-- Health: http://localhost:8080/health and http://localhost:8081/health
+- Reporting API: http://localhost:8082/swagger
+- Health: http://localhost:8080/health, http://localhost:8081/health, and http://localhost:8082/health
 - RabbitMQ management: http://localhost:15672 (guest / guest)
 - Seeded admin: `admin@jewelry.local` / `ChangeMe!Admin1`
 

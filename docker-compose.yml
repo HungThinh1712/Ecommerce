@@ -107,6 +107,46 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  reportingdb:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reporting
+      POSTGRES_USER: reporting
+      POSTGRES_PASSWORD: reporting_dev_password
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reporting -d reporting"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - reporting-postgres:/var/lib/postgresql/data
+
+  reporting.api:
+    build:
+      context: .
+      dockerfile: src/Services/Reporting/Reporting.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__ReportingDb: Host=reportingdb;Port=5432;Database=reporting;Username=reporting;Password=reporting_dev_password
+      Database__ApplyMigrations: "true"
+      Jwt__Issuer: ecommerce-catalog
+      Jwt__Audience: ecommerce-clients
+      Jwt__SigningKey: DEV_ONLY_catalog_signing_key_change_me_32b
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: guest
+      RabbitMq__Password: guest
+    ports:
+      - "8082:8080"
+    depends_on:
+      reportingdb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   catalog-mysql:
   ordering-mongo:
+  reporting-postgres:

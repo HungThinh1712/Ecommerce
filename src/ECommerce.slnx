@@ -15,7 +15,14 @@
     <Project Path="Services/Ordering/Ordering.Domain/Ordering.Domain.csproj" />
     <Project Path="Services/Ordering/Ordering.Infrastructure/Ordering.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Services/Reporting/">
+    <Project Path="Services/Reporting/Reporting.Api/Reporting.Api.csproj" />
+    <Project Path="Services/Reporting/Reporting.Application/Reporting.Application.csproj" />
+    <Project Path="Services/Reporting/Reporting.Domain/Reporting.Domain.csproj" />
+    <Project Path="Services/Reporting/Reporting.Infrastructure/Reporting.Infrastructure.csproj" />
+  </Folder>
   <Project Path="../tests/Catalog.ArchitectureTests/Catalog.ArchitectureTests.csproj" />
   <Project Path="../tests/Catalog.UnitTests/Catalog.UnitTests.csproj" />
   <Project Path="../tests/Ordering.UnitTests/Ordering.UnitTests.csproj" />
+  <Project Path="../tests/Reporting.UnitTests/Reporting.UnitTests.csproj" />
 </Solution>
