@@ -1,146 +1,165 @@
-# Jewelry commerce
+# Ecommerce (backend)
 
-This repository is the first service of a jewelry retail platform. It follows the layout of [MyFirstMicroservice](https://github.com/HungThinh1712/MyFirstMicroservice/tree/main/src): shared contracts live in `src/BuildingBlocks`, and each service lives under `src/Services`. The assessment's Product Service is implemented here as **Catalog**, the same boundary as that reference, but with Clean Architecture, DDD, and CQRS the way the reference Ordering service is split.
+This repo is the API side of a jewelry shop. Shoppers browse products, place orders, and pay through one gateway. Behind that gateway, each job sits in its own service with its own database.
 
-Identity owns accounts and tokens in MySQL. Catalog owns products and stock in MySQL. Ordering owns MongoDB and calls Catalog over HTTP. Reporting owns PostgreSQL and builds its read models from events. No service reads another service's database.
+The storefront lives in a separate repo: [Ecommerce-Frontend](https://github.com/HungThinh1712/Ecommerce-Frontend).
 
-## Architecture
+## What you get
 
+| Service | Job | Database |
+| --- | --- | --- |
+| **Identity** | Sign up, login, refresh tokens | MySQL |
+| **Catalog** | Products, categories, stock | MySQL (+ Redis cache) |
+| **Ordering** | Checkout and order status | MongoDB |
+| **Payment** | Charge an order (simple stand-in for now) | In memory |
+| **Reporting** | Sales and stock reports | PostgreSQL |
+| **ApiGateway** | One public URL for the browser | — |
+
+Services talk with HTTP when they need a direct answer (for example Ordering asks Catalog to reserve stock). They also publish events on RabbitMQ so other services can keep their own copy of the data up to date.
+
+## Big picture
+
+```mermaid
+flowchart LR
+  Browser["Browser / Next.js shop"]
+  GW["API Gateway\n:8000"]
+
+  Browser --> GW
+
+  GW --> ID["Identity"]
+  GW --> CAT["Catalog"]
+  GW --> ORD["Ordering"]
+  GW --> PAY["Payment"]
+  GW --> REP["Reporting"]
+
+  ID --- IDDB[(MySQL)]
+  CAT --- CATDB[(MySQL)]
+  CAT --- REDIS[(Redis)]
+  ORD --- MONGO[(MongoDB)]
+  REP --- PG[(PostgreSQL)]
+
+  CAT -. events .-> RMQ[["RabbitMQ"]]
+  ORD -. events .-> RMQ
+  RMQ -. subscribe .-> ORD
+  RMQ -. subscribe .-> REP
 ```
-src/BuildingBlocks/EventBus.Messages     integration contracts only
-src/Services/Catalog/Catalog.Domain      entities, value objects, rules
-src/Services/Catalog/Catalog.Application commands, queries, validation, ports
-src/Services/Catalog/Catalog.Infrastructure MySQL, Redis, RabbitMQ, outbox
-src/Services/Catalog/Catalog.Api         HTTP, JWT, policies, ProblemDetails
+
+A few rules that keep the system tidy:
+
+- No service opens another service’s database.
+- Catalog is the source of truth for price and stock at checkout.
+- Ordering stores the order document in MongoDB after Catalog accepts the reservation.
+- Reporting only listens to events. It never writes Catalog or Ordering data.
+
+## Catalog inside
+
+Catalog follows Clean Architecture. Domain rules sit in the middle. The API and database adapters sit on the outside.
+
+```mermaid
+flowchart TB
+  API["Catalog.Api\nHTTP, JWT, Swagger"]
+  APP["Catalog.Application\ncommands and queries"]
+  DOM["Catalog.Domain\nentities and rules"]
+  INF["Catalog.Infrastructure\nMySQL, Redis, outbox, RabbitMQ"]
+
+  API --> APP
+  APP --> DOM
+  INF --> APP
+  API --> INF
 ```
 
-Dependency direction is inward. Domain has no project references. Application depends on Domain and the integration contracts. Infrastructure implements application ports. The API composes both.
+Useful habits in Catalog:
 
-| Decision | Why |
-| --- | --- |
-| Catalog owns MySQL | Product, inventory, users, and the outbox commit together. Other services subscribe to events. |
-| Aggregates, not a generic repository | `Product` protects variants, images, attributes, and status. Repositories only load and store aggregates. |
-| CQRS in-process | Commands change aggregates. Queries use projections. There is no second database inside Catalog. |
-| Custom users instead of the full Identity stack | Refresh-token families, reuse detection, and rotation need an explicit model. Passwords still use ASP.NET Core Identity's `PasswordHasher`. |
-| Transactional outbox | Product changes and `OutboxMessages` share one MySQL transaction. A background worker publishes to RabbitMQ. |
-| Redis is a cache, not stock | Product and category reads use cache-aside. Reservation and checkout prices are read from MySQL in the same transaction as the stock update. |
+- Commands change data. Queries read it (CQRS in one process).
+- Product updates use a version number and `If-Match`. An old version comes back as **412**.
+- Stock reservation updates reserved quantity only when enough free stock remains. If not, you get **409**.
+- Product changes go into an outbox table in the same MySQL transaction, then a worker sends them to RabbitMQ.
 
-### Consistency
+## How a checkout moves
 
-Inside Catalog, related writes are one MySQL transaction. Product edits use a `Version` concurrency token and require `If-Match`. A stale token returns **412**.
+```mermaid
+sequenceDiagram
+  actor User
+  participant GW as Gateway
+  participant ORD as Ordering
+  participant CAT as Catalog
+  participant PAY as Payment
 
-Inventory reservation does not use that product token. Two customers can pass the same product version and still race on the last unit. Reservation runs this update:
+  User->>GW: POST /api/v1/orders
+  GW->>ORD: place order
+  ORD->>CAT: reserve stock
+  CAT-->>ORD: price + reservation id
+  ORD-->>User: order Placed
 
-```sql
-UPDATE Inventories
-SET ReservedQuantity = ReservedQuantity + @quantity,
-    Version = Version + 1
-WHERE VariantId = @variantId
-  AND Quantity - ReservedQuantity >= @quantity;
+  User->>GW: POST /orders/{id}/confirm
+  Note over User,GW: Admin or InventoryManager
+  GW->>ORD: confirm
+  ORD->>PAY: charge
+  ORD->>CAT: commit reservation
+  ORD-->>User: order Confirmed
 ```
 
-Zero rows means **409** insufficient stock. The reservation id is idempotent, so a retry does not reserve twice.
+## Gateway routes
 
-Across services there is no distributed transaction. Catalog commits, then publishes. Ordering and Reporting will be eventually consistent and must ignore duplicate deliveries by `eventId`.
+Local gateway: [http://localhost:8000](http://localhost:8000)
 
-## Identity
-
-Identity owns users, roles, password hashes, and refresh tokens. Catalog, Ordering, and Reporting only validate the access tokens it issues. The issuer is `ecommerce-identity` and the audience is `ecommerce-clients`.
-
-`POST /api/v1/auth/register`, `/login`, `/refresh-token`, `/revoke-token`, and `/logout` live on Identity. `GET /api/v1/auth/me` returns the signed-in account.
-
-### Authentication
-
-Access tokens last 15 minutes and carry `sub`, `email`, `role`, and `permission`. Refresh tokens are 64 random bytes from `RandomNumberGenerator`. Only the SHA-256 hash is stored.
-
-Rotation is one transaction with `SELECT ... FOR UPDATE`:
-
-1. The presented hash is locked.
-2. If it was already rotated, every active token in that family is revoked and the caller must sign in again. That revocation is committed even though the response is 401.
-3. Otherwise the old row is revoked, a new token in the same family is inserted, and a new access token is issued.
-4. A locked or disabled user does not receive a new pair.
-
-Logout of every device requires a valid access token. A single device can be revoked with the refresh token alone. Raw tokens are not written to logs. Request logging records the command name, not the payload.
-
-Roles: Admin, ProductManager, InventoryManager, Viewer, Customer. Policies are the permission claims (`Product.Read`, `Product.Create`, `Product.Update`, `Product.Delete`, `Inventory.Read`, `Inventory.Update`, `Category.Manage`). Anonymous callers can list and read **Active** products only. Staff roles can read drafts. Exact stock counts are returned only to callers with `Inventory.Read`.
-
-### Catalog rules
-
-- Status moves Draft → Active or Archived, Active ↔ Inactive, and either active state → Archived. Archived is terminal except for soft delete.
-- Publishing requires an active variant. Prices are `decimal(18,2)` and must be greater than zero.
-- SKU is unique. Slug is unique. Soft delete rewrites the slug so the name can be reused.
-- A variant with reserved stock cannot be removed. A product with reserved stock cannot be deleted.
-- Attributes are definitions on a category plus values on the product. Required definitions must be supplied. Optional JSON metadata is not the source of price or stock.
-
-## Ordering
-
-Ordering is the checkout service. It stores orders in MongoDB and never reads the Catalog database.
-
-`POST /api/v1/orders` requires an Identity access token. The customer id is the token `sub` claim. Each line is reserved through Catalog. The unit price on the order is the price Catalog returns from that reservation, not a price from the local projection or the request. If a later line cannot be reserved, earlier reservations are released and the order is stored as Failed.
-
-`POST /api/v1/orders/{id}/confirm` is limited to Admin and InventoryManager. It charges the order through Payment, which is a placeholder that always succeeds, and then commits the reserved stock. `POST /api/v1/orders/{id}/cancel` releases it and is limited to the owning customer or catalog staff. Confirm and cancel check the order status before calling Catalog, and they are safe to retry because Catalog treats a repeated reservation id as the same operation. A failed checkout can still be cancelled so a reservation that survived the first compensation can be released.
-
-Ordering signs in to Identity with the configured service account (`Catalog:ServiceEmail`), which needs `Inventory.Update`. In Development that is the seeded admin. It also consumes `ProductCreated`, `ProductUpdated`, `ProductDeleted`, `ProductPriceChanged`, and `InventoryUpdated` into its own projection. The projection can reject a variant that is already known to be inactive, and it ignores an older aggregate version. Duplicate deliveries are ignored by event id. Failed messages go to `ordering.catalog.dlq`.
-
-Placed, confirmed, and cancelled orders are published to the `ecommerce.ordering` exchange after the Mongo document is saved. A dispatcher retries anything still marked unpublished. MongoDB here is a single node, so the order document itself carries the unpublished event instead of a second-collection transaction.
-
-## Reporting
-
-Reporting is a read model. It subscribes to Catalog and Ordering events and stores them in PostgreSQL. It does not call the other services and it does not write their databases.
-
-`GET /api/v1/reports/sales` totals confirmed orders by currency for a UTC window. `GET /api/v1/reports/inventory` lists current variant stock. `GET /api/v1/reports/orders` lists the latest orders. All three require an Identity token whose role is Admin, ProductManager, InventoryManager, or Viewer.
-
-An older aggregate version is ignored. A newer inventory update is kept when an older product snapshot arrives later. A confirm that arrives before the placed event stays confirmed, and the placed event fills the missing lines. Duplicate deliveries are ignored by event id. Failed messages go to `reporting.catalog.dlq` and `reporting.ordering.dlq`.
-
-## API gateway
-
-Clients call one address. The gateway forwards the path and the `Authorization` header. Each service still checks the Identity token.
-
-| Path | Service |
+| Path starts with | Goes to |
 | --- | --- |
 | `/api/v1/auth` | Identity |
-| `/api/v1/products`, `/categories`, `/attributes`, `/inventory` | Catalog |
+| `/api/v1/products`, `/categories`, `/inventory` | Catalog |
 | `/api/v1/orders` | Ordering |
 | `/api/v1/reports` | Reporting |
 | `/api/v1/payments` | Payment |
 
-Local gateway: http://localhost:8000. Example: `POST http://localhost:8000/api/v1/auth/login`.
+## Run it
 
-## Run
-
-Development-only credentials live in `appsettings.Development.json` and `docker-compose.yml`. Replace `Jwt:SigningKey` and the seed password before any shared environment. The API refuses to start outside Development when the signing key still contains `DEV_ONLY` or when seeding is enabled.
+You need Docker Desktop.
 
 ```bash
 docker compose up --build
 ```
 
-- API gateway: http://localhost:8000
-- Catalog API: http://localhost:8080/swagger
-- Ordering API: http://localhost:8081/swagger
-- Reporting API: http://localhost:8082/swagger
-- Identity API: http://localhost:8083/swagger
-- Payment API: http://localhost:8084/swagger
-- Health: http://localhost:8080/health, http://localhost:8081/health, http://localhost:8082/health, http://localhost:8083/health, and http://localhost:8084/health
-- RabbitMQ management: http://localhost:15672 (guest / guest)
-- Seeded admin: `admin@jewelry.local` / `ChangeMe!Admin1`
+Then open:
 
-The API applies EF Core migrations on startup when `Database:ApplyMigrations` is true.
+- Gateway: http://localhost:8000
+- Catalog Swagger: http://localhost:8080/swagger
+- Ordering Swagger: http://localhost:8081/swagger
+- Reporting Swagger: http://localhost:8082/swagger
+- Identity Swagger: http://localhost:8083/swagger
+- Payment Swagger: http://localhost:8084/swagger
+- RabbitMQ UI: http://localhost:15672 (`guest` / `guest`)
 
-### First calls
+Seeded admin for local work:
 
-Register or log in, then send `Authorization: Bearer {accessToken}`.
+- Email: `admin@jewelry.local`
+- Password: `ChangeMe!Admin1`
 
-Product updates, status changes, deletes, variants, and images require the current `ETag` in `If-Match`. `GET /api/v1/products/{id}` returns that header. The body also includes `version`.
+Host ports on this machine may differ when something else already uses 3306, 5432, or 6379. The compose file maps Catalog MySQL to **3308**, Reporting Postgres to **5433**, and Redis to **6381**.
 
-Stock for checkout:
+Dev secrets live in `appsettings.Development.json` and `docker-compose.yml`. Change the JWT signing key and the seed password before you share the stack with anyone else.
 
-```http
-POST /api/v1/inventory/reservations
-{ "reservationId": "guid", "variantId": "guid", "quantity": 1 }
+## Folder layout
+
+```text
+src/
+  BuildingBlocks/     shared HTTP helpers and event contracts
+  Services/
+    ApiGateway/
+    Identity/
+    Catalog/          Domain, Application, Infrastructure, Api
+    Ordering/
+    Payment/
+    Reporting/
 ```
 
-The response price is read from MySQL in that transaction. Release and commit are `POST /api/v1/inventory/reservations/{id}/release` and `/commit`.
+Solution file: `src/ECommerce.slnx`.
 
-## Projects
+## Quick smoke test
 
-`src/ECommerce.slnx` contains the API gateway, Identity, Catalog, Ordering, Reporting, and the shared event contracts.
+1. `POST /api/v1/auth/login` with the seed admin.
+2. Put the access token in `Authorization: Bearer …`.
+3. `GET /api/v1/products` should list Active items.
+4. `POST /api/v1/orders` with one or more `variantId` lines.
+5. Confirm the order if your user is Admin or InventoryManager.
+
+That is enough to see the main path from login to a confirmed order.
