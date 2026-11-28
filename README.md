@@ -70,16 +70,16 @@ flowchart LR
   RMQ -. catalog + order events .-> REP
 ```
 
-## Catalog layers
+## Service layers
 
-Catalog is the fullest Clean Architecture slice in the solution.
+Most domain services follow the same inward dependency flow: **Api -> Application -> Domain**, with **Infrastructure** plugging into Application ports from the outside.
 
 ```mermaid
 flowchart TB
-  API["Catalog.Api\nASP.NET Core, JWT, Swagger, Serilog"]
-  APP["Catalog.Application\nMediatR commands/queries\nFluentValidation"]
-  DOM["Catalog.Domain\nProduct, Category, Inventory\nvalue objects, domain events"]
-  INF["Catalog.Infrastructure\nEF Core MySQL, Redis\nRabbitMQ outbox worker"]
+  API["*.Api\nHTTP, JWT, Swagger, Serilog"]
+  APP["*.Application\nMediatR + FluentValidation"]
+  DOM["*.Domain\nentities / rules"]
+  INF["*.Infrastructure\nDB, cache, messaging, HTTP clients"]
 
   API --> APP
   APP --> DOM
@@ -87,16 +87,86 @@ flowchart TB
   API --> INF
 ```
 
-Same pattern shows up in Identity and Ordering (Domain / Application / Infrastructure / Api). Payment and Reporting stay thinner but still use MediatR + FluentValidation where writes exist.
+### Identity
 
-What Catalog actually does with those tools:
+Projects: `Identity.Domain`, `Identity.Application`, `Identity.Infrastructure`, `Identity.Api`
 
-- **MediatR** - write commands mutate aggregates; queries hit read models / EF projections
-- **EF Core + MySQL** - products, variants, inventories, outbox in one database
-- **Redis** - cache-aside for product list/detail and categories (not the reservation path)
-- **Outbox** - product change + `OutboxMessages` row share one MySQL transaction; a hosted worker publishes to RabbitMQ
-- **Concurrency** - product edits use a `Version` column and require `If-Match`; stale token -> **412**
-- **Stock** - reservation bumps `ReservedQuantity` only when free stock covers the qty; otherwise **409**
+| Layer | What lives there |
+| --- | --- |
+| Domain | `User`, `RefreshToken`, roles, email value object |
+| Application | register / login / refresh / revoke / logout / me via MediatR |
+| Infrastructure | EF Core MySQL, row locks for token rotation, seed admin |
+| Api | `AuthController`, JWT factory, current-user accessor |
+
+Uses `Microsoft.Extensions.Identity.Core` only for `PasswordHasher`. Refresh tokens are hashed (SHA-256), rotated, and checked for family reuse.
+
+### Catalog
+
+Projects: `Catalog.Domain`, `Catalog.Application`, `Catalog.Infrastructure`, `Catalog.Api`
+
+```mermaid
+flowchart TB
+  API["Catalog.Api"]
+  APP["Catalog.Application"]
+  DOM["Catalog.Domain\nProduct, Category, Inventory"]
+  INF["Catalog.Infrastructure\nEF Core MySQL, Redis, outbox"]
+
+  API --> APP
+  APP --> DOM
+  INF --> APP
+  API --> INF
+```
+
+- **MediatR** - commands change aggregates; queries read projections
+- **EF Core + MySQL** - products, variants, inventories, outbox together
+- **Redis** - cache-aside for product list/detail and categories (not reservations)
+- **Outbox + RabbitMQ** - product change and outbox row share one MySQL transaction
+- **Concurrency** - product `Version` + `If-Match`; stale -> **412**
+- **Stock** - reservation only if free qty covers the request; else **409**
+
+### Ordering
+
+Projects: `Ordering.Domain`, `Ordering.Application`, `Ordering.Infrastructure`, `Ordering.Api`
+
+| Layer | What lives there |
+| --- | --- |
+| Domain | order aggregate, line items, order status rules |
+| Application | place / confirm / cancel / get order handlers |
+| Infrastructure | MongoDB.Driver documents, RabbitMQ consumers, HTTP clients to Catalog / Payment / Identity |
+| Api | order controllers, JWT policies |
+
+Checkout price comes from Catalog’s reservation response, not from the browser payload. Ordering also keeps a Mongo catalog projection from RabbitMQ events so it can reject known-inactive variants early.
+
+### Reporting
+
+Projects: `Reporting.Domain`, `Reporting.Application`, `Reporting.Infrastructure`, `Reporting.Api`
+
+| Layer | What lives there |
+| --- | --- |
+| Domain | report models / read-side entities |
+| Application | sales, inventory, and order-list queries (MediatR) |
+| Infrastructure | EF Core + Npgsql (PostgreSQL), RabbitMQ consumers that upsert read models |
+| Api | report endpoints behind staff JWT roles |
+
+Reporting never writes Catalog or Ordering databases. It only builds its own PostgreSQL views from events.
+
+### Payment
+
+Single project: `Payment.Api` (handlers live next to the API)
+
+- MediatR `ChargePaymentCommand` + FluentValidation
+- JWT Bearer on the API
+- In-memory `PaymentStore` keyed by `orderId` (first charge creates a receipt; same `orderId` replays the same result)
+- No Domain / Infrastructure split yet because there is no real PSP or durable store
+
+### ApiGateway
+
+Single project: `ApiGateway.Api`
+
+- **YARP** reverse proxy
+- Path clusters for Identity, Catalog, Ordering, Reporting, Payment
+- Forwards headers such as `Authorization`
+- No business database and no MediatR commands
 
 ## Checkout sequence
 
