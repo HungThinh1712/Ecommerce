@@ -1,36 +1,62 @@
 # Ecommerce (backend)
 
-This repo is the API side of a jewelry shop. Shoppers browse products, place orders, and pay through one gateway. Behind that gateway, each job sits in its own service with its own database.
+ASP.NET Core microservices for a jewelry shop. Each service owns its data store. The browser hits one gateway; that gateway routes to Identity, Catalog, Ordering, Payment, and Reporting.
 
-The storefront lives in a separate repo: [Ecommerce-Frontend](https://github.com/HungThinh1712/Ecommerce-Frontend).
+Storefront repo: [Ecommerce-Frontend](https://github.com/HungThinh1712/Ecommerce-Frontend).
 
-## What you get
+## Technology stack
 
-| Service | Job | Database |
+| Layer | Choice |
+| --- | --- |
+| Runtime | .NET 10 (`net10.0`) |
+| Style | Clean Architecture + DDD aggregates + CQRS (MediatR) |
+| Validation | FluentValidation on MediatR pipeline |
+| Auth | JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`) |
+| API docs | Swashbuckle / OpenAPI |
+| Logging | Serilog |
+| Gateway | YARP reverse proxy |
+| Messaging | RabbitMQ (`RabbitMQ.Client`) |
+| Catalog / Identity DB | MySQL 8.4 via EF Core (`Microting.EntityFrameworkCore.MySql`) |
+| Catalog cache | Redis (`StackExchange.Redis`) |
+| Ordering DB | MongoDB (`MongoDB.Driver`) |
+| Reporting DB | PostgreSQL 16 (`Npgsql.EntityFrameworkCore.PostgreSQL`) |
+| Payment store | In-memory (dev stand-in, no external PSP yet) |
+| Containers | Docker Compose |
+
+Shared code lives under `src/BuildingBlocks`:
+
+- `EventBus.Messages` — product and order integration events
+- `Api.Http` — problem+json errors, correlation id, service error codes
+
+## Services and stores
+
+| Service | Responsibility | Persistence / infra |
 | --- | --- | --- |
-| **Identity** | Sign up, login, refresh tokens | MySQL |
-| **Catalog** | Products, categories, stock | MySQL (+ Redis cache) |
-| **Ordering** | Checkout and order status | MongoDB |
-| **Payment** | Charge an order (simple stand-in for now) | In memory |
-| **Reporting** | Sales and stock reports | PostgreSQL |
-| **ApiGateway** | One public URL for the browser | — |
+| **ApiGateway** | Single entry URL, path-based routing, forwards `Authorization` | YARP only |
+| **Identity** | Register, login, refresh-token rotation, roles / permissions | MySQL + `PasswordHasher` from ASP.NET Identity Core |
+| **Catalog** | Categories, products, variants, images, stock reservations | MySQL + Redis read cache + RabbitMQ outbox |
+| **Ordering** | Place / confirm / cancel orders; reserves stock over HTTP | MongoDB + RabbitMQ consumers / publishers |
+| **Payment** | Charge by `orderId` (idempotent replay) | In-memory dictionary |
+| **Reporting** | Sales totals, inventory rows, recent orders | PostgreSQL fed by RabbitMQ events |
 
-Services talk with HTTP when they need a direct answer (for example Ordering asks Catalog to reserve stock). They also publish events on RabbitMQ so other services can keep their own copy of the data up to date.
+Hard rule: no service reads another service’s database. Sync work goes through HTTP or events.
 
-## Big picture
+## Architecture diagram
+
+Ports are left out of the picture on purpose. Wire them up in Compose / env files when you run locally.
 
 ```mermaid
 flowchart LR
-  Browser["Browser / Next.js shop"]
-  GW["API Gateway\n:8000"]
+  Client["Next.js storefront"]
+  GW["ApiGateway\nYARP"]
 
-  Browser --> GW
+  Client --> GW
 
-  GW --> ID["Identity"]
-  GW --> CAT["Catalog"]
-  GW --> ORD["Ordering"]
-  GW --> PAY["Payment"]
-  GW --> REP["Reporting"]
+  GW --> ID["Identity\nJWT issuer"]
+  GW --> CAT["Catalog\nEF Core + Redis"]
+  GW --> ORD["Ordering\nMongoDB"]
+  GW --> PAY["Payment\nin-memory"]
+  GW --> REP["Reporting\nEF Core + Npgsql"]
 
   ID --- IDDB[(MySQL)]
   CAT --- CATDB[(MySQL)]
@@ -38,29 +64,22 @@ flowchart LR
   ORD --- MONGO[(MongoDB)]
   REP --- PG[(PostgreSQL)]
 
-  CAT -. events .-> RMQ[["RabbitMQ"]]
-  ORD -. events .-> RMQ
-  RMQ -. subscribe .-> ORD
-  RMQ -. subscribe .-> REP
+  CAT -. outbox publish .-> RMQ[["RabbitMQ"]]
+  ORD -. publish / consume .-> RMQ
+  RMQ -. catalog + order events .-> ORD
+  RMQ -. catalog + order events .-> REP
 ```
 
-A few rules that keep the system tidy:
+## Catalog layers
 
-- No service opens another service’s database.
-- Catalog is the source of truth for price and stock at checkout.
-- Ordering stores the order document in MongoDB after Catalog accepts the reservation.
-- Reporting only listens to events. It never writes Catalog or Ordering data.
-
-## Catalog inside
-
-Catalog follows Clean Architecture. Domain rules sit in the middle. The API and database adapters sit on the outside.
+Catalog is the fullest Clean Architecture slice in the solution.
 
 ```mermaid
 flowchart TB
-  API["Catalog.Api\nHTTP, JWT, Swagger"]
-  APP["Catalog.Application\ncommands and queries"]
-  DOM["Catalog.Domain\nentities and rules"]
-  INF["Catalog.Infrastructure\nMySQL, Redis, outbox, RabbitMQ"]
+  API["Catalog.Api\nASP.NET Core, JWT, Swagger, Serilog"]
+  APP["Catalog.Application\nMediatR commands/queries\nFluentValidation"]
+  DOM["Catalog.Domain\nProduct, Category, Inventory\nvalue objects, domain events"]
+  INF["Catalog.Infrastructure\nEF Core MySQL, Redis\nRabbitMQ outbox worker"]
 
   API --> APP
   APP --> DOM
@@ -68,98 +87,102 @@ flowchart TB
   API --> INF
 ```
 
-Useful habits in Catalog:
+Same pattern shows up in Identity and Ordering (Domain / Application / Infrastructure / Api). Payment and Reporting stay thinner but still use MediatR + FluentValidation where writes exist.
 
-- Commands change data. Queries read it (CQRS in one process).
-- Product updates use a version number and `If-Match`. An old version comes back as **412**.
-- Stock reservation updates reserved quantity only when enough free stock remains. If not, you get **409**.
-- Product changes go into an outbox table in the same MySQL transaction, then a worker sends them to RabbitMQ.
+What Catalog actually does with those tools:
 
-## How a checkout moves
+- **MediatR** — write commands mutate aggregates; queries hit read models / EF projections
+- **EF Core + MySQL** — products, variants, inventories, outbox in one database
+- **Redis** — cache-aside for product list/detail and categories (not the reservation path)
+- **Outbox** — product change + `OutboxMessages` row share one MySQL transaction; a hosted worker publishes to RabbitMQ
+- **Concurrency** — product edits use a `Version` column and require `If-Match`; stale token → **412**
+- **Stock** — reservation bumps `ReservedQuantity` only when free stock covers the qty; otherwise **409**
+
+## Checkout sequence
 
 ```mermaid
 sequenceDiagram
   actor User
-  participant GW as Gateway
+  participant GW as ApiGateway
   participant ORD as Ordering
   participant CAT as Catalog
   participant PAY as Payment
 
-  User->>GW: POST /api/v1/orders
+  User->>GW: POST /api/v1/orders JWT
   GW->>ORD: place order
-  ORD->>CAT: reserve stock
-  CAT-->>ORD: price + reservation id
-  ORD-->>User: order Placed
+  ORD->>CAT: HTTP reserve stock
+  CAT-->>ORD: unit price + reservation id
+  ORD-->>User: status Placed Mongo doc
 
-  User->>GW: POST /orders/{id}/confirm
-  Note over User,GW: Admin or InventoryManager
+  User->>GW: POST confirm Admin or InventoryManager
   GW->>ORD: confirm
-  ORD->>PAY: charge
+  ORD->>PAY: charge orderId
   ORD->>CAT: commit reservation
-  ORD-->>User: order Confirmed
+  ORD-->>User: status Confirmed
 ```
 
-## Gateway routes
+Ordering also keeps a Mongo projection of catalog variants from RabbitMQ (`ProductCreated`, `ProductUpdated`, `InventoryUpdated`, and related events). Confirm/cancel call Catalog over HTTP so price and stock stay authoritative there.
 
-Local gateway: [http://localhost:8000](http://localhost:8000)
+## JWT and roles
 
-| Path starts with | Goes to |
+Identity issues access tokens (short-lived) and refresh tokens (hashed, rotated, family reuse detection). Claims include `sub`, `email`, `role`, and `permission`.
+
+Roles used across the APIs: `Admin`, `ProductManager`, `InventoryManager`, `Viewer`, `Customer`.
+
+Anonymous callers can list **Active** products only. Confirming an order needs `Admin` or `InventoryManager`. Reporting endpoints need a staff role with a valid Bearer token.
+
+## Gateway path map
+
+| Prefix | Downstream service |
 | --- | --- |
 | `/api/v1/auth` | Identity |
-| `/api/v1/products`, `/categories`, `/inventory` | Catalog |
+| `/api/v1/products`, `/categories`, `/attributes`, `/inventory` | Catalog |
 | `/api/v1/orders` | Ordering |
 | `/api/v1/reports` | Reporting |
 | `/api/v1/payments` | Payment |
 
-## Run it
+Errors use a shared problem+json shape (`type`, `title`, `status`, `detail`, `service`, numeric `code`, `correlationId`). Service code ranges: Catalog `1_000_000`, Identity `2_000_000`, Ordering `3_000_000`, Reporting `4_000_000`, Payment `5_000_000`.
 
-You need Docker Desktop.
+## Run with Docker
 
 ```bash
 docker compose up --build
 ```
 
-Then open:
+Compose images in use: `mysql:8.4`, `redis:7-alpine`, `mongo:7`, `postgres:16-alpine`, `rabbitmq:3.13-management-alpine`, plus the .NET service Dockerfiles under each `*.Api` project.
 
-- Gateway: http://localhost:8000
-- Catalog Swagger: http://localhost:8080/swagger
-- Ordering Swagger: http://localhost:8081/swagger
-- Reporting Swagger: http://localhost:8082/swagger
-- Identity Swagger: http://localhost:8083/swagger
-- Payment Swagger: http://localhost:8084/swagger
-- RabbitMQ UI: http://localhost:15672 (`guest` / `guest`)
+After the stack is healthy, hit the gateway base URL from `docker-compose.yml` (YARP maps `/api/v1/...` to the five APIs). Each API also exposes Swagger and `/health` when you open that service directly.
 
-Seeded admin for local work:
+Local seed admin (Identity):
 
 - Email: `admin@jewelry.local`
 - Password: `ChangeMe!Admin1`
 
-Host ports on this machine may differ when something else already uses 3306, 5432, or 6379. The compose file maps Catalog MySQL to **3308**, Reporting Postgres to **5433**, and Redis to **6381**.
+Replace `Jwt:SigningKey` and the seed password before any shared environment. Migrations apply on startup when `Database:ApplyMigrations` is true.
 
-Dev secrets live in `appsettings.Development.json` and `docker-compose.yml`. Change the JWT signing key and the seed password before you share the stack with anyone else.
-
-## Folder layout
+## Repo layout
 
 ```text
 src/
-  BuildingBlocks/     shared HTTP helpers and event contracts
+  BuildingBlocks/
+    Api.Http/
+    EventBus.Messages/
   Services/
-    ApiGateway/
-    Identity/
-    Catalog/          Domain, Application, Infrastructure, Api
-    Ordering/
-    Payment/
-    Reporting/
+    ApiGateway/ApiGateway.Api/
+    Identity/{Domain,Application,Infrastructure,Api}/
+    Catalog/{Domain,Application,Infrastructure,Api}/
+    Ordering/{Domain,Application,Infrastructure,Api}/
+    Payment/Payment.Api/
+    Reporting/{Domain,Application,Infrastructure,Api}/
+  ECommerce.slnx
 ```
 
-Solution file: `src/ECommerce.slnx`.
+## Smoke path
 
-## Quick smoke test
+1. Login against `/api/v1/auth/login`.
+2. Send `Authorization: Bearer {accessToken}`.
+3. `GET /api/v1/products` — Active catalog rows.
+4. `POST /api/v1/orders` with `{ "lines": [{ "variantId", "quantity" }] }`.
+5. Confirm with an Admin (or InventoryManager) token when you want payment + stock commit.
 
-1. `POST /api/v1/auth/login` with the seed admin.
-2. Put the access token in `Authorization: Bearer …`.
-3. `GET /api/v1/products` should list Active items.
-4. `POST /api/v1/orders` with one or more `variantId` lines.
-5. Confirm the order if your user is Admin or InventoryManager.
-
-That is enough to see the main path from login to a confirmed order.
+That walks the main path: JWT → Catalog stock → Mongo order → Payment → Reporting events.
